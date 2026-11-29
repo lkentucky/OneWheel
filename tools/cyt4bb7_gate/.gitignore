@@ -1,0 +1,11 @@
+!/prepare-sdk.ps1
+!/project/iar/cyt4bb7.eww
+!/project/iar/project_config/*.ewp
+!/project/iar/project_config/*.ewd
+!/project/iar/project_config/cm7_0_cm7_1_debug.xml
+
+/libraries/
+/project/iar/icf/
+**/Debug*/
+**/settings/
+/project/iar/project_config/*.ewx
