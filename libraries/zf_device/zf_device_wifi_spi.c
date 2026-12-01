@@ -284,7 +284,10 @@ static uint8 wifi_spi_get_version (void)
     return_state = wifi_spi_get_parameter(WIFI_SPI_GET_VERSION, &temp_packets, OTHER_TIME_OUT);
     if((0 == return_state) && (WIFI_SPI_REPLY_VERSION == temp_packets.head.command))
     {
-        memcpy(wifi_spi_version, temp_packets.buffer, temp_packets.head.length);
+        size_t length = temp_packets.head.length;
+        if (length >= sizeof(wifi_spi_version)) length = sizeof(wifi_spi_version)-1u;
+        memcpy(wifi_spi_version, temp_packets.buffer, length);
+        wifi_spi_version[length] = 0;
     }
     return return_state;
 }
@@ -304,7 +307,10 @@ static uint8 wifi_spi_get_mac_addr (void)
     return_state = wifi_spi_get_parameter(WIFI_SPI_GET_MAC_ADDR, &temp_packets, OTHER_TIME_OUT);
     if((0 == return_state) && (WIFI_SPI_REPLY_MAC_ADDR == temp_packets.head.command))
     {
-        memcpy(wifi_spi_mac_addr, temp_packets.buffer, temp_packets.head.length);
+        const uint16 length = temp_packets.head.length < sizeof(wifi_spi_mac_addr) ?
+            temp_packets.head.length : sizeof(wifi_spi_mac_addr) - 1u;
+        memcpy(wifi_spi_mac_addr, temp_packets.buffer, length);
+        wifi_spi_mac_addr[length] = 0;
     }
     return return_state;
 }
@@ -325,7 +331,10 @@ static uint8 wifi_spi_get_ip_addr_port (void)
     return_state = wifi_spi_get_parameter(WIFI_SPI_GET_IP_ADDR, &temp_packets, OTHER_TIME_OUT);
     if((0 == return_state) && (WIFI_SPI_REPLY_IP_ADDR == temp_packets.head.command))
     {
-        memcpy(wifi_spi_ip_addr_port, temp_packets.buffer, temp_packets.head.length);
+        const uint16 length = temp_packets.head.length < sizeof(wifi_spi_ip_addr_port) ?
+            temp_packets.head.length : sizeof(wifi_spi_ip_addr_port) - 1u;
+        memcpy(wifi_spi_ip_addr_port, temp_packets.buffer, length);
+        wifi_spi_ip_addr_port[length] = 0;
     }
     return return_state;
 }
@@ -413,21 +422,22 @@ uint8 wifi_spi_wifi_scan (char *buffer, uint16 buffer_size)
 uint8 wifi_spi_wifi_connect (char *wifi_ssid, char *pass_word)
 {
     uint8 return_state;
-    uint8 temp_buffer[64];
-    uint16 length;
+    uint8 temp_buffer[100];
+    int length;
     
     if(NULL != pass_word)
     {
         // WIFI热点有密码发送热点名称与密码
-        length = (uint16)sprintf((char *)temp_buffer, "%s\r\n%s\r\n", wifi_ssid, pass_word);
+        length = snprintf((char *)temp_buffer, sizeof(temp_buffer), "%s\r\n%s\r\n", wifi_ssid, pass_word);
     }
     else
     {
         // WIFI热点没有密码只需要发送热点名称
-        length = (uint16)sprintf((char *)temp_buffer, "%s\r\n", wifi_ssid);
+        length = snprintf((char *)temp_buffer, sizeof(temp_buffer), "%s\r\n", wifi_ssid);
     }
 
-    return_state = wifi_spi_set_parameter(WIFI_SPI_SET_WIFI_INFORMATION, temp_buffer, length, WIFI_CONNECT_TIME_OUT);
+    if (length <= 0 || length >= (int)sizeof(temp_buffer)) return 1;
+    return_state = wifi_spi_set_parameter(WIFI_SPI_SET_WIFI_INFORMATION, temp_buffer, (uint16)length, WIFI_CONNECT_TIME_OUT);
 
     // 本机IP地址与端口号信息以字符串形式保存在wifi_spi_ip_addr_port数组中
     wifi_spi_get_ip_addr_port();

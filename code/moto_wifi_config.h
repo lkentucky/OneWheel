@@ -1,0 +1,13 @@
+#ifndef MOTO_WIFI_CONFIG_H
+#define MOTO_WIFI_CONFIG_H
+#define STATION_WIFI_ENABLED 1
+#define STATION_WIFI_FRAME_MAX 512u
+#define STATION_WIFI_RX_MAX 32u
+#include "config_private.h"
+#ifndef STATION_WIFI_PC_PORT
+#define STATION_WIFI_PC_PORT "1349"
+#endif
+#ifndef STATION_WIFI_LOCAL_PORT
+#define STATION_WIFI_LOCAL_PORT "6666"
+#endif
+#endif

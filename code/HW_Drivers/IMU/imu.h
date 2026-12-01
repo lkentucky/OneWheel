@@ -28,9 +28,6 @@ const char *imu_fault_text(void);
 /* Raw sensor-register order GX/GY/GZ/AX/AY/AZ, only for a latched saturation. */
 uint8 imu_get_saturation_raw(int16 out[6]);
 
-// 设置值与本次启动坐标不同：须保存并重启，不能启动闭环。
-uint8 imu_forward_pending(void);
-
 typedef enum
 {
     IMU_CALIB_NONE = 0,     // 未标定

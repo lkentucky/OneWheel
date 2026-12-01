@@ -24,7 +24,7 @@
 * 文件名称          zf_driver_encoder
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -85,6 +85,7 @@ typedef enum  // 枚举 定时器编号
 int16 encoder_get_count     (encoder_index_enum encoder_n);
 void  encoder_clear_count   (encoder_index_enum encoder_n);
 
+void  encoder_quad_new_init (encoder_index_enum encoder_n, encoder_channel1_enum count_pin, encoder_channel2_enum dir_pin);
 void  encoder_quad_init     (encoder_index_enum encoder_n, encoder_channel1_enum count_pin, encoder_channel2_enum dir_pin);
 void  encoder_dir_init      (encoder_index_enum encoder_n, encoder_channel1_enum ch1_pin, encoder_channel2_enum ch2_pin);
 //====================================================编码器 基础函数====================================================

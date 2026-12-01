@@ -24,7 +24,7 @@
 * 文件名称          zf_device_wifi_uart
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -73,7 +73,7 @@
 #if     (WIFI_UART_AUTO_CONNECT > 3)
 #error "WIFI_UART_AUTO_CONNECT 的值只能为 [0,1,2,3]"
 #else
-#define WIFI_UART_TARGET_IP     "192.168.2.37"                                 // 连接目标的 IP
+#define WIFI_UART_TARGET_IP     "192.168.137.1"                                 // 连接目标的 IP
 #define WIFI_UART_TARGET_PORT   "8080"                                          // 连接目标的端口
 #define WIFI_UART_LOCAL_PORT    "8080"                                          // 本机端口
 #endif

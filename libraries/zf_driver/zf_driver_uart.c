@@ -24,7 +24,7 @@
 * 文件名称          zf_driver_uart
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -267,6 +267,7 @@ void uart_write_byte (uart_index_enum uart_n, const uint8 dat)
     IfxAsclin_Asc* uart_handle;
     uart_handle = uart_get_handle(uart_n);
 
+    while(IfxAsclin_getTxFifoFillLevel(uart_handle->asclin) != 0);
     IfxAsclin_write8(uart_handle->asclin, &dat, 1);
 }
 
@@ -281,12 +282,13 @@ void uart_write_byte (uart_index_enum uart_n, const uint8 dat)
 //-------------------------------------------------------------------------------------------------------------------
 void uart_write_buffer (uart_index_enum uart_n, const uint8 *buff, uint32 len)
 {
-    IfxAsclin_Asc* uart_handle;
-    uart_handle = uart_get_handle(uart_n);
-
-    IfxAsclin_write8(uart_handle->asclin, buff, len);
+    while(len)
+    {
+        uart_write_byte(uart_n, *buff);
+        len--;
+        buff++;
+    }
 }
-
 
 
 //-------------------------------------------------------------------------------------------------------------------

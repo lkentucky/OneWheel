@@ -24,7 +24,7 @@
 * 文件名称          zf_device_absolute_encoder
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -62,7 +62,7 @@
 //====================================================软件 SPI 驱动====================================================
 #else
 //====================================================硬件 SPI 驱动====================================================
-#define ABSOLUTE_ENCODER_SPI_SPEED          (8*1000*1000)                      // 硬件 SPI 速率
+#define ABSOLUTE_ENCODER_SPI_SPEED          (10*1000*1000)                      // 硬件 SPI 速率
 #define ABSOLUTE_ENCODER_SPI                (SPI_0)                             // 硬件 SPI 号
 #define ABSOLUTE_ENCODER_SCLK_PIN           (SPI0_SCLK_P20_11)                  // 硬件 SPI SCK 引脚
 #define ABSOLUTE_ENCODER_MOSI_PIN           (SPI0_MOSI_P20_14)                  // 硬件 SPI MOSI 引脚
@@ -70,7 +70,7 @@
 //====================================================硬件 SPI 驱动====================================================
 #endif
 
-#define ABSOLUTE_ENCODER_CS_PIN             (P00_8)                            // CS引脚定义
+#define ABSOLUTE_ENCODER_CS_PIN             (P20_13)                            // CS引脚定义
 #define ABSOLUTE_ENCODER_CSN(x)             ((x) ? (gpio_high(ABSOLUTE_ENCODER_CS_PIN)): (gpio_low(ABSOLUTE_ENCODER_CS_PIN)))
 
 #define ABSOLUTE_ENCODER_TIMEOUT_COUNT      (100)                               // 自检超时时间

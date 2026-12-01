@@ -1,0 +1,140 @@
+#include "zf_common_headfile.h"
+#include "moto_board.h"
+#include "moto_params.h"
+#include <math.h>
+#include <string.h>
+
+const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
+    {"bal_axis",        "Axis 0R/1P",     "Zero",  MOTO_BALANCE_USE_PITCH, 0, 1, 1, 1},
+    {"bal_zero",        "Zero deg",       "Zero",  MOTO_BALANCE_ZERO_DEG, -20, 20, .1f, 0},
+    {"r_angle_kp",      "Angle KP",       "Angle", MOTO_ANGLE_KP, 0, 150, .5f, 0},
+    {"r_angle_kd",      "Angle KD",       "Angle", MOTO_ANGLE_KD, 0, 200, 1, 0},
+    {"r_angle_ki",      "Angle KI",       "Angle", MOTO_ANGLE_KI, 0, 10, .01f, 0},
+    {"r_angle_outer",   "Outer KP",       "Angle", MOTO_ANGLE_KP_OUTER, 0, 150, .5f, 0},
+    {"r_angle_break",   "Break deg",      "Angle", MOTO_ANGLE_BREAK_DEG, 1, 35, 1, 0},
+    {"r_rate_kp",       "Rate KP",        "Rate",  MOTO_RATE_KP, 0, 200, .5f, 0},
+    {"r_rate_ki",       "Rate KI",        "Rate",  MOTO_RATE_KI, 0, 20, .01f, 0},
+    {"r_rate_kd",       "Rate KD",        "Rate",  MOTO_RATE_KD, 0, 100, .1f, 0},
+    {"r_pwm_limit",     "PWM limit",      "Rate",  MOTO_RATE_PWM_LIMIT, 0, MOTO_PWM_MAX, 100, 1},
+};
+float moto_parameter[MP_COUNT];
+static float stored[MP_COUNT];
+static uint8 has_saved;
+static uint32 parameter_revision;
+
+#define RECORD_MAGIC 0x4d323642u
+#define RECORD_VERSION 1u
+#define PAGE_A 7u
+#define PAGE_B 8u
+#define RECORD_WORDS (MP_COUNT+4u)
+
+static uint8 valid(unsigned id, float v)
+{
+    if (id>=MP_COUNT || !isfinite(v)) return 0;
+    const moto_parameter_desc *d=&moto_parameter_table[id];
+    return (uint8)(v>=d->minimum && v<=d->maximum && (!d->integer || v==floorf(v)));
+}
+
+static uint32 checksum(const uint32 *words)
+{
+    uint32 crc=0xffffffffu;
+    for (unsigned k=0; k<RECORD_WORDS-1u; ++k)
+    {
+        crc ^= words[k];
+        for (unsigned j=0; j<32u; ++j) crc=(crc>>1)^((crc&1u)?0xedb88320u:0u);
+    }
+    return ~crc;
+}
+
+static void read_words(unsigned page,uint32 *words)
+{
+    /* This driver reads each payload word at its DFlash programming stride. */
+    flash_read_page_to_buffer(0,page);
+    for (unsigned i=0;i<RECORD_WORDS;++i) words[i]=flash_union_buffer[i].uint32_type;
+}
+
+static uint8 read_record(unsigned page,uint32 *words)
+{
+    if (!flash_check(0,page)) return 0;
+    read_words(page,words);
+    if (words[0]!=RECORD_MAGIC || words[1]!=RECORD_VERSION ||
+        words[RECORD_WORDS-1u]!=checksum(words)) return 0;
+    for (unsigned i=0;i<MP_COUNT;++i)
+    {
+        float value;
+        memcpy(&value,&words[i+3u],sizeof(value));
+        if (!valid(i,value)) return 0;
+    }
+    return 1;
+}
+
+static unsigned latest(uint32 *record)
+{
+    uint32 b[RECORD_WORDS];
+    uint8 have_a=read_record(PAGE_A,record);
+    if (read_record(PAGE_B,b) && (!have_a || (int32)(b[2]-record[2])>0))
+    {
+        memcpy(record,b,sizeof(b));
+        return PAGE_B;
+    }
+    return have_a ? PAGE_A : 0;
+}
+
+uint32 moto_params_revision(void) { return parameter_revision; }
+
+void moto_params_defaults(void)
+{
+    ++parameter_revision;
+    for (unsigned i=0;i<MP_COUNT;++i) moto_parameter[i]=moto_parameter_table[i].initial;
+}
+
+uint8 moto_params_set(unsigned id,float value)
+{
+    if (!valid(id,value)) return 0;
+    if (moto_parameter[id]!=value)
+    {
+        moto_parameter[id]=value;
+        ++parameter_revision;
+    }
+    return 1;
+}
+
+uint8 moto_params_load(void)
+{
+    uint32 words[RECORD_WORDS];
+    if (!latest(words)) return 0;
+    memcpy(stored,words+3,sizeof(stored));
+    memcpy(moto_parameter,stored,sizeof(stored));
+    ++parameter_revision;
+    has_saved=1;
+    return 1;
+}
+
+uint8 moto_params_save(void)
+{
+    uint32 words[RECORD_WORDS]={0}, check[RECORD_WORDS];
+    const unsigned current=latest(words);
+    const unsigned target=current==PAGE_A ? PAGE_B : PAGE_A;
+    words[0]=RECORD_MAGIC;
+    words[1]=RECORD_VERSION;
+    words[2]=current ? words[2]+1u : 1u;
+    memcpy(words+3,moto_parameter,sizeof(moto_parameter));
+    words[RECORD_WORDS-1u]=checksum(words);
+    flash_write_page(0,target,words,RECORD_WORDS);
+    if (!read_record(target,check) || memcmp(words,check,sizeof(words))) return 0;
+    memcpy(stored,moto_parameter,sizeof(stored));
+    has_saved=1;
+    return 1;
+}
+
+void moto_params_init(void)
+{
+    moto_params_defaults();
+    (void)moto_params_load();
+}
+
+const char *moto_params_status(void)
+{
+    if (!has_saved) return "RAM / NO SAVED SET";
+    return memcmp(moto_parameter,stored,sizeof(stored)) ? "RAM / UNSAVED" : "FLASH SET LOADED";
+}

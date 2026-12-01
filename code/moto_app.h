@@ -1,0 +1,27 @@
+#ifndef MOTO_APP_H
+#define MOTO_APP_H
+#include "zf_common_typedef.h"
+
+typedef struct {
+    float roll, pitch, yaw, roll_rate, pitch_rate, target_rate;
+    int encoder_left, encoder_right;
+    uint16 pwm_left, pwm_right;
+    uint8 dir_left, dir_right, active, ready;
+    const char *state, *imu_state, *imu_fault;
+} moto_status_t;
+
+void moto_app_init(void);
+void moto_app_poll(void);
+void moto_sample_tick_1ms(void);
+void moto_control_tick_2ms(void);
+void moto_keys_tick_5ms(void);
+void moto_encoder_tick_25ms(void);
+
+void moto_status_snapshot(moto_status_t *out);
+uint8 moto_stopped(void);
+uint8 moto_start_request(void);
+void moto_stop_request(void);
+uint8 moto_take_stop_key(void);
+uint8 moto_recalibrate_imu(void);
+uint8 moto_save_parameters(void);
+#endif

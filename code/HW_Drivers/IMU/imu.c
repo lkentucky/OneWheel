@@ -1,6 +1,6 @@
 #include "HW_Drivers/IMU/imu.h"
-#include "config.h"
-#include "Common/param.h"
+#include "moto_board.h"
+#include "zf_device_imu660rb.h"
 #include <math.h>
 #if defined(__TASKING__)
 #pragma section all "cpu0_dsram"
@@ -8,7 +8,7 @@
 
 imu_data_t imu;                         // 车体系加速度(g)与角速度(°/s)
 
-static int s_forward_dir = IMU_FORWARD_DIR_BASE * IMU_FORWARD_DIR_DEFAULT; // 本次启动实际使用的坐标
+static int s_forward_dir = MOTO_IMU_FORWARD_DIR; // 本次启动实际使用的坐标
 
 static float gyro_bias_x, gyro_bias_y, gyro_bias_z;     // 静止标定得到的陀螺零偏
 
@@ -168,7 +168,7 @@ uint8 imu_init(void)
 {
     uint8 state;
 
-    s_forward_dir = (IMU_FORWARD_DIR < 0) ? -1 : 1;
+    s_forward_dir = (MOTO_IMU_FORWARD_DIR < 0) ? -1 : 1;
     link_lost     = 0;
     s_imu_fault = "IMU LINK LOST";
     s_saturation_valid = 0;
@@ -317,11 +317,6 @@ void imu_update_gyro(void)
 // 返回参数     uint8           1 表示链路失效，0 表示正常
 // 使用示例     uint8 lost = imu_link_lost();
 //-------------------------------------------------------------------------------------------------------------------
-uint8 imu_forward_pending(void)
-{
-    return (uint8)(s_forward_dir != IMU_FORWARD_DIR);
-}
-
 uint8 imu_link_lost(void)
 {
     return link_lost;

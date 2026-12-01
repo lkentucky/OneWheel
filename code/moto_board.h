@@ -1,0 +1,48 @@
+#ifndef MOTO_BOARD_H
+#define MOTO_BOARD_H
+
+/* SeekFree universal motherboard V2.6.2.1, sheets 4-5. */
+#define MOTO_LEFT_DIR        P21_2        /* P5.2 */
+#define MOTO_LEFT_PWM        ATOM0_CH1_P21_3 /* P5.6; GND P5.4 */
+#define MOTO_RIGHT_DIR       P21_4        /* P5.1 */
+#define MOTO_RIGHT_PWM       ATOM0_CH3_P21_5 /* P5.5; GND P5.3 */
+#define MOTO_PWM_HZ          500u
+#define MOTO_PWM_MAX         9800u
+
+#define MOTO_LEFT_ENC        TIM2_ENCODER /* P11 */
+#define MOTO_LEFT_ENC_A      TIM2_ENCODER_CH1_P33_7 /* P11.4 */
+#define MOTO_LEFT_ENC_B      TIM2_ENCODER_CH2_P33_6 /* P11.3 */
+#define MOTO_RIGHT_ENC       TIM4_ENCODER /* P13 */
+#define MOTO_RIGHT_ENC_A     TIM4_ENCODER_CH1_P02_8 /* P13.4 */
+#define MOTO_RIGHT_ENC_B     TIM4_ENCODER_CH2_P00_9 /* P13.3 */
+
+#define MOTO_KEY_PAGE_PIN    P20_6        /* S3/K1 */
+#define MOTO_KEY_START_PIN   P20_7        /* S4/K2 */
+#define MOTO_KEY_STOP_PIN    P11_2        /* S5/K3 */
+#define MOTO_KEY_GATE_PIN    P11_3        /* S6/K4 */
+#define MOTO_LCD_TYPE        IPS200_TYPE_SPI
+
+#define MOTO_GATE_UP_ADC     ADC0_CH0_A0  /* P7.1 -> OPA_MOD1 IN1 */
+#define MOTO_GATE_FRONT_ADC  ADC0_CH1_A1  /* P7.3 -> IN2 */
+#define MOTO_GATE_PLUS_ADC   ADC0_CH2_A2  /* P7.4 -> IN3 */
+#define MOTO_GATE_MINUS_ADC  ADC0_CH3_A3  /* P7.6 -> IN4 */
+
+/* Previous OneWheel effective IMU direction and the HITSZ balance seed.
+ * The balance axis is expressed in the previous OneWheel body frame. */
+#define MOTO_IMU_FORWARD_DIR (-1)
+#define MOTO_BALANCE_USE_PITCH 0
+#define MOTO_BALANCE_ZERO_DEG 0.8f
+#define MOTO_ANGLE_KP         4.0f
+#define MOTO_ANGLE_KP_OUTER   6.5f
+#define MOTO_ANGLE_BREAK_DEG  30.0f
+#define MOTO_ANGLE_KI         0.0f
+#define MOTO_ANGLE_I_LIMIT    500.0f
+#define MOTO_ANGLE_KD         16.0f
+#define MOTO_RATE_KP          46.5f
+#define MOTO_RATE_KI          1.58f
+#define MOTO_RATE_KD          0.0f
+#define MOTO_RATE_PWM_LIMIT   6000.0f
+
+#define MOTO_START_TILT_DEG  12.0f
+#define MOTO_STOP_TILT_DEG   35.0f
+#endif

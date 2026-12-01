@@ -24,7 +24,7 @@
 * 文件名称          zf_device_type
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -44,17 +44,13 @@
 typedef enum
 {
     NO_CAMERE = 0,                                                              // 无摄像头
-    CAMERA_BIN_IIC,                                                             // 小钻风 IIC 版本
-    CAMERA_BIN_UART,                                                            // 小钻风 UART 版本
     CAMERA_GRAYSCALE,                                                           // 总钻风
-    CAMERA_COLOR,                                                               // 凌瞳
 }camera_type_enum;
 
 typedef enum
 {
     NO_WIRELESS = 0,                                                            // 无设备
     WIRELESS_UART,                                                              // 无线串口
-    BLE6A20,                                                                    // 蓝牙串口
     BLUETOOTH_CH9141,                                                           // 蓝牙 CH9141
     WIFI_UART,                                                                  // 串口 WiFi
     RECEIVER_UART,                                                              // 枪式遥控器

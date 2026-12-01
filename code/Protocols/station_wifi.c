@@ -40,12 +40,17 @@ uint8 station_wifi_init(void)
     s_ready = 0; s_phase = 0;
     memset(&s_diag, 0, sizeof(s_diag));
     s_waiting = 0; s_poll_seen = 0;
-    if (STATION_WIFI_SSID[0] == '\0') return 0;
+    if (STATION_WIFI_SSID[0] == '\0' || STATION_WIFI_PC_IP[0] == '\0')
+    {
+        s_diag.errors++;
+        return 0;
+    }
+    char *password = STATION_WIFI_PASSWORD[0] ? (char *)STATION_WIFI_PASSWORD : NULL;
     system_delay_ms(STATION_WIFI_STARTUP_DELAY_MS);
     for (uint8 attempt = 0; attempt < STATION_WIFI_INIT_ATTEMPTS; ++attempt)
     {
         if (attempt) system_delay_ms(STATION_WIFI_RETRY_DELAY_MS);
-        if (!wifi_spi_init((char *)STATION_WIFI_SSID, (char *)STATION_WIFI_PASSWORD) &&
+        if (!wifi_spi_init((char *)STATION_WIFI_SSID, password) &&
             !wifi_spi_socket_connect("UDP", (char *)STATION_WIFI_PC_IP,
                                      (char *)STATION_WIFI_PC_PORT, (char *)STATION_WIFI_LOCAL_PORT))
         {
@@ -55,6 +60,14 @@ uint8 station_wifi_init(void)
         s_diag.errors++;
     }
     return 0;
+}
+
+void station_wifi_disable(void)
+{
+    if (s_ready) gpio_set_level(WIFI_SPI_RST_PIN, GPIO_LOW);
+    s_ready=0;
+    s_phase=0;
+    s_waiting=0;
 }
 
 int station_wifi_step(const uint8 *tx, uint16 length, uint8 *rx, uint16 *received, uint32 now_ms)
@@ -120,6 +133,7 @@ int station_wifi_step(const uint8 *tx, uint16 length, uint8 *rx, uint16 *receive
         return 0;
     }
     s_phase = phase == 1u ? 2u : (accepted ? 1u : 0u);
+    if (accepted) s_diag.submitted++;
     if (head.command == WIFI_SPI_REPLY_DATA_START || head.command == WIFI_SPI_REPLY_DATA_END)
     {
         if (head.length > STATION_WIFI_RX_MAX)
@@ -127,16 +141,17 @@ int station_wifi_step(const uint8 *tx, uint16 length, uint8 *rx, uint16 *receive
             s_diag.errors++;
             /* Report receive loss without disabling the transport. If DATA
              * was queued, finish flushing it before accepting another frame. */
+            *received = STATION_WIFI_RX_DROPPED;
             return accepted ? (int)accepted : -1;
         }
         memcpy(rx, data, head.length);
         *received = head.length;
     }
-    if (accepted) s_diag.submitted++;
     return (int)accepted;
 }
 #else
 uint8 station_wifi_init(void) { return 0; }
+void station_wifi_disable(void) {}
 int station_wifi_step(const uint8 *tx, uint16 length, uint8 *rx, uint16 *received, uint32 now_ms)
 {
     (void)tx; (void)length; (void)rx; (void)now_ms; *received = 0; return 0;

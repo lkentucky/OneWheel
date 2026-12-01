@@ -1,0 +1,51 @@
+/* Balance gains, cascade periods and incremental PID from carInHITSZ. */
+#include "PID.h"
+#include "moto_board.h"
+#include "moto_params.h"
+#include <math.h>
+#include <stdint.h>
+
+static float angle_integral, target_rate;
+static float last_rate_error, prev_rate_error, rate_duty;
+static uint8_t angle_divider;
+
+static float clamp_symmetric(float value, float limit)
+{
+    if (value > limit) return limit;
+    if (value < -limit) return -limit;
+    return value;
+}
+
+void moto_pid_reset(void)
+{
+    angle_integral = target_rate = 0.0f;
+    last_rate_error = prev_rate_error = rate_duty = 0.0f;
+    angle_divider = 0;
+}
+
+float moto_pid_balance_2ms(float angle_deg, float rate_dps)
+{
+    if (angle_divider == 0u)
+    {
+        const float error = moto_parameter[MP_ZERO] - angle_deg;
+        const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
+        angle_integral = clamp_symmetric(angle_integral + error, MOTO_ANGLE_I_LIMIT);
+        target_rate = moto_parameter[MP_ANGLE_KP] * inner + moto_parameter[MP_ANGLE_KP_OUTER] * (error-inner) +
+                      moto_parameter[MP_ANGLE_KI] * angle_integral + moto_parameter[MP_ANGLE_KD] * rate_dps / 100.0f;
+    }
+    angle_divider ^= 1u;
+
+    const float rate_error = target_rate - rate_dps;
+    const float delta = moto_parameter[MP_RATE_KP] * (rate_error - last_rate_error) +
+                        moto_parameter[MP_RATE_KI] * rate_error +
+                        moto_parameter[MP_RATE_KD] * (rate_error - 2.0f * last_rate_error + prev_rate_error);
+    prev_rate_error = last_rate_error;
+    last_rate_error = rate_error;
+    rate_duty = clamp_symmetric(rate_duty + delta, moto_parameter[MP_PWM_LIMIT]);
+    return rate_duty;
+}
+
+float moto_pid_target_rate(void)
+{
+    return target_rate;
+}

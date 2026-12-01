@@ -24,7 +24,7 @@
 * 文件名称          zf_driver_delay
 * 公司名称          成都逐飞科技有限公司
 * 版本信息          查看 libraries/doc 文件夹内 version 文件 版本说明
-* 开发环境          ADS v1.10.2
+* 开发环境          ADS v1.9.20
 * 适用平台          TC264D
 * 店铺链接          https://seekfree.taobao.com/
 *
@@ -60,8 +60,6 @@ IFX_INTERRUPT(stm1_isr, 0, IFX_INTPRIO_STM1_SR0)
     IfxStm_clearCompareFlag(&MODULE_STM1, IfxStm_Comparator_0);
     stm1_isr_flag = 0;
 }
-
-
 //-------------------------------------------------------------------------------------------------------------------
 //  函数简介      system延时函数
 //  参数说明      time            延时一轮的时间（单位为纳秒，可设置范围0-20000000）
@@ -107,23 +105,9 @@ void system_delay_10ns (uint32 time)
     }
 }
 
-//-------------------------------------------------------------------------------------------------------------------
-//  函数简介      system 微秒 延时函数(访问寄存器)
-//  参数说明      time            延时时间  单位：us
-//  返回参数      void
-//  使用示例      system_delay_us_register(100);  // 延时100微秒
-//-------------------------------------------------------------------------------------------------------------------
-void system_delay_us_register (uint32 time)
-{
-    IfxStm_Index stm_index;
-
-    stm_index = (IfxStm_Index)IfxCpu_getCoreId();
-
-    IfxStm_waitTicks(IfxStm_getAddress(stm_index), time * 100);
-}
 
 //-------------------------------------------------------------------------------------------------------------------
-//  函数简介      system 微秒 延时函数(定时器中断)
+//  函数简介      system 微秒 延时函数
 //  参数说明      time            延时时间  单位：us
 //  返回参数      void
 //  使用示例      system_delay_us(100);  // 延时100微秒

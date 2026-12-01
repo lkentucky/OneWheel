@@ -14,9 +14,17 @@ typedef struct {
     uint8_t available;
 } gate_observation_t;
 
-/* CPU0 foreground only. Poll once per loop; get returns 0 until first frame. */
+typedef struct {
+    uint16_t raw[4];
+    uint8_t fresh_mask; /* bit i: ANi returned a valid result within 80 ms */
+} gate_adc_snapshot_t;
+
+/* Sampling and filtering run in the PIT ISR. The solver and readout run in foreground. */
 void gate_init(void);
+void gate_capture_1ms(void);
+uint32_t gate_uptime_ms(void);
 void gate_poll(void);
+gate_adc_snapshot_t gate_get_adc(void);
 int gate_get(gate_observation_t *out);
 
 #endif

@@ -1,0 +1,250 @@
+#include "zf_common_headfile.h"
+#include "Estimation/Gate/gate.h"
+#include "Estimation/Attitude/attitude.h"
+#include "HW_Drivers/IMU/imu.h"
+#include "moto_app.h"
+#include "PID.h"
+#include "moto_board.h"
+#include "moto_params.h"
+#include "Menu/moto_menu.h"
+#include "Protocols/moto_wireless.h"
+#include <math.h>
+
+enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_TILT, MOTO_IMU_WAIT };
+static volatile uint8 state, start_requested, stop_requested, physical_stop;
+enum { IMU_START_FAILED, IMU_CALIBRATING, IMU_WARMING, IMU_READY, IMU_FAILED };
+static volatile uint8 imu_phase;
+static int encoder_left, encoder_right;
+
+typedef struct {
+    uint8 dir;
+    uint8 pwm_off;
+    uint16 duty;
+} motor_output_t;
+
+static motor_output_t left_output, right_output;
+static void drive_channel(pwm_channel_enum pwm, gpio_pin_enum dir, motor_output_t *out, float value)
+{
+    if (value == 0.0f)
+    {
+        pwm_set_duty(pwm, 0);
+        out->duty = 0;
+        out->pwm_off = 1;
+        return;
+    }
+    const uint8 next_dir = value < 0.0f;
+    if (next_dir != out->dir)
+    {
+        if (!out->pwm_off)
+        {
+            pwm_set_duty(pwm, 0);
+            out->duty = 0;
+            out->pwm_off = 1;
+            return;
+        }
+        gpio_set_level(dir, next_dir);
+        out->dir = next_dir;
+        return;
+    }
+    const float duty = fabsf(value);
+    out->pwm_off = 0;
+    out->duty = (uint16)(duty > MOTO_PWM_MAX ? MOTO_PWM_MAX : duty);
+    pwm_set_duty(pwm, out->duty);
+}
+
+static void stop_control(uint8 next)
+{
+    pwm_set_duty(MOTO_LEFT_PWM, 0);
+    pwm_set_duty(MOTO_RIGHT_PWM, 0);
+    left_output.pwm_off = right_output.pwm_off = 1;
+    left_output.duty = right_output.duty = 0;
+    moto_pid_reset();
+    state = next;
+}
+
+static void update_pose_1ms(void)
+{
+    switch (imu_phase)
+    {
+    case IMU_CALIBRATING:
+        imu_calibrate_tick();
+        if (imu_calibrate_busy()) return;
+        if (imu_calib_state() != IMU_CALIB_OK)
+        {
+            imu_phase = IMU_FAILED;
+            return;
+        }
+        attitude_init();
+        imu_phase = attitude_diverged() ? IMU_FAILED : IMU_WARMING;
+        return;
+
+    case IMU_WARMING:
+    case IMU_READY:
+        imu_update_gyro();
+        if (!imu_link_lost())
+        {
+            attitude_update_rate();
+            attitude_tick1ms();
+            attitude_update();
+        }
+        if (imu_link_lost() || attitude_diverged()) imu_phase = IMU_FAILED;
+        else if (attitude_converged()) imu_phase = IMU_READY;
+        return;
+
+    default:
+        return;
+    }
+}
+
+void moto_sample_tick_1ms(void)
+{
+    update_pose_1ms();
+    gate_capture_1ms();
+}
+
+void moto_keys_tick_5ms(void)
+{
+    key_scanner();
+}
+
+void moto_encoder_tick_25ms(void)
+{
+    encoder_left = encoder_get_count(MOTO_LEFT_ENC);
+    encoder_right = encoder_get_count(MOTO_RIGHT_ENC);
+    encoder_clear_count(MOTO_LEFT_ENC);
+    encoder_clear_count(MOTO_RIGHT_ENC);
+
+}
+
+void moto_control_tick_2ms(void)
+{
+    const float angle = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch : att.roll;
+    const float rate = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch_rate : att.roll_rate;
+    const float tilt = fabsf(angle - moto_parameter[MP_ZERO]);
+    const uint8 key_stop=(uint8)(state==MOTO_ACTIVE && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
+    if (key_stop) physical_stop=1;
+    if (stop_requested || key_stop)
+    {
+        if (state != MOTO_STOPPED) stop_control(MOTO_STOPPED);
+        stop_requested = start_requested = 0;
+        return;
+    }
+    if (start_requested)
+    {
+        start_requested = 0;
+        if (state != MOTO_ACTIVE)
+        {
+            if (imu_phase != IMU_READY) stop_control(MOTO_IMU_WAIT);
+            else if (!isfinite(tilt) || !isfinite(rate) || tilt > MOTO_START_TILT_DEG) stop_control(MOTO_TILT);
+            else
+            {
+                moto_pid_reset();
+                state = MOTO_ACTIVE;
+            }
+        }
+    }
+    if (state != MOTO_ACTIVE) return;
+    if (imu_phase != IMU_READY)
+    {
+        stop_control(MOTO_IMU_WAIT);
+        return;
+    }
+    if (!isfinite(tilt) || !isfinite(rate) || tilt > MOTO_STOP_TILT_DEG)
+    {
+        stop_control(MOTO_TILT);
+        return;
+    }
+    /* Zero forward command: both channels get the HITSZ corrective term. */
+    const float duty = moto_pid_balance_2ms(angle, rate);
+    if (!isfinite(duty))
+    {
+        stop_control(MOTO_IMU_WAIT);
+        return;
+    }
+    drive_channel(MOTO_LEFT_PWM, MOTO_LEFT_DIR, &left_output, duty);
+    drive_channel(MOTO_RIGHT_PWM, MOTO_RIGHT_DIR, &right_output, duty);
+}
+
+void moto_status_snapshot(moto_status_t *out)
+{
+    const uint32 irq=interrupt_global_disable();
+    out->roll=att.roll; out->pitch=att.pitch; out->yaw=att.yaw;
+    out->roll_rate=att.roll_rate; out->pitch_rate=att.pitch_rate;
+    out->target_rate=moto_pid_target_rate();
+    out->encoder_left=encoder_left; out->encoder_right=encoder_right;
+    out->pwm_left=left_output.duty; out->pwm_right=right_output.duty;
+    out->dir_left=left_output.dir; out->dir_right=right_output.dir;
+    out->active=(uint8)(state==MOTO_ACTIVE);
+    out->ready=(uint8)(imu_phase==IMU_READY);
+    out->state=out->active ? "RUNNING" : state==MOTO_TILT ? "TILT STOP" : "STOPPED";
+    out->imu_state=imu_phase==IMU_READY ? "READY" : imu_phase==IMU_WARMING ? "WARMUP" :
+                   imu_phase==IMU_CALIBRATING ? "CAL / KEEP STILL" :
+                   imu_phase==IMU_START_FAILED ? "INIT FAIL" : "FAULT";
+    out->imu_fault=imu_link_lost() ? imu_fault_text() : attitude_diverged() ?
+                   attitude_fault_text() : imu_phase==IMU_FAILED ? "CAL MOVED" : "";
+    interrupt_global_enable(irq);
+}
+
+uint8 moto_stopped(void)
+{
+    return (uint8)(state!=MOTO_ACTIVE && !start_requested);
+}
+
+uint8 moto_start_request(void)
+{
+    if (!moto_stopped() || stop_requested || imu_phase!=IMU_READY) return 0;
+    start_requested=1;
+    return 1;
+}
+
+void moto_stop_request(void)
+{
+    stop_requested=1;
+}
+
+uint8 moto_take_stop_key(void)
+{
+    const uint32 irq=interrupt_global_disable();
+    const uint8 result=physical_stop;
+    physical_stop=0;
+    interrupt_global_enable(irq);
+    return result;
+}
+
+uint8 moto_recalibrate_imu(void)
+{
+    if (!moto_stopped()) return 0;
+    imu_phase=IMU_START_FAILED; /* Park the 1 ms IMU user before touching SPI0. */
+    if (imu_init()!=0u) return 0;
+    imu_calibrate_begin();
+    imu_phase=IMU_CALIBRATING;
+    return 1;
+}
+
+uint8 moto_save_parameters(void)
+{
+    if (!moto_stopped()) return 0;
+    const uint8 previous=imu_phase;
+    imu_phase=IMU_START_FAILED;
+    const uint8 ok=moto_params_save();
+    if (previous==IMU_READY || previous==IMU_WARMING || previous==IMU_CALIBRATING)
+        (void)moto_recalibrate_imu();
+    else imu_phase=previous;
+    return ok;
+}
+
+void moto_app_init(void)
+{
+    left_output.pwm_off = right_output.pwm_off = 1;
+    gate_init();
+    moto_params_init();
+    moto_menu_init();
+    (void)moto_recalibrate_imu();
+}
+
+void moto_app_poll(void)
+{
+    gate_poll();
+    moto_menu_poll(gate_uptime_ms());
+    moto_wifi_poll(gate_uptime_ms());
+}

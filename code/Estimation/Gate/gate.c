@@ -1,101 +1,138 @@
+#include "zf_common_headfile.h"
+#include "moto_board.h"
 #include "gate.h"
 #include "bearing_candidate.h"
 #include "syh_filter.h"
-#include "Controller/control.h"
-#include "Estimation/Attitude/attitude.h"
 #include "Vadc/Std/IfxVadc.h"
-#include "zf_driver_adc.h"
 #include <math.h>
 
+#define GATE_ADC_ALL_CHANNELS 0x0fu
+#define GATE_ADC_JOIN_MS 2u
 #define GATE_FILTER_GAP_MS 4u
 #define GATE_SOLVE_INTERVAL_MS 10u
 #define GATE_MAX_AGE_MS 80u
 
-/* Wire the receiver in model order. All four inputs use group 0, with one
- * background result register per channel as configured by adc_init(). */
+/* P7 has one conditioned channel per coil in solver order. */
 static const adc_channel_enum channels[4] = {
-    ADC0_CH0_A0, ADC0_CH1_A1, ADC0_CH2_A2, ADC0_CH3_A3
+    MOTO_GATE_UP_ADC, MOTO_GATE_FRONT_ADC, MOTO_GATE_PLUS_ADC, MOTO_GATE_MINUS_ADC
 };
+
+static volatile uint32_t uptime_ms;
+static uint32_t adc_ms[4];
+static uint16_t adc_raw[4];
+static uint8_t adc_seen, adc_pending;
 static SyhFilter filter;
-static BC_Track track;
-static BC_Solver solver;
+
+typedef struct {
+    uint32_t seq, ms;
+    uint16_t raw[4];
+    float filtered[4];
+    uint8_t ready;
+} gate_sample_t;
+
+static gate_sample_t latest;
 static gate_observation_t frame;
-static uint32_t last_poll_ms, last_sample_ms, sample_seq;
 static uint8_t have_frame;
 
 void gate_init(void)
 {
-    unsigned i;
-    for (i = 0; i < 4; ++i) adc_init(channels[i], ADC_12BIT);
+    for (unsigned i = 0; i < 4u; ++i) adc_init(channels[i], ADC_12BIT);
     SyhFilter_Reset(&filter);
-    last_sample_ms = last_poll_ms = g_control_uptime_ms;
-    track.initialized = have_frame = 0;
-    sample_seq = 0;
+}
+
+uint32_t gate_uptime_ms(void)
+{
+    return uptime_ms;
+}
+
+void gate_capture_1ms(void)
+{
+    const uint32_t now = ++uptime_ms;
+    for (unsigned i = 0; i < 4u; ++i)
+    {
+        const uint8_t bit = (uint8_t)(1u << i);
+        const Ifx_VADC_RES result = IfxVadc_getResult(&MODULE_VADC.G[0], channels[i]);
+        if (now - adc_ms[i] > GATE_ADC_JOIN_MS) adc_pending &= (uint8_t)~bit;
+        if (result.B.VF)
+        {
+            adc_raw[i] = (uint16_t)(result.U & 0xfffu);
+            adc_ms[i] = now;
+            adc_seen |= bit;
+            adc_pending |= bit;
+        }
+    }
+    if (adc_pending == GATE_ADC_ALL_CHANNELS)
+    {
+        float input[4];
+        adc_pending = 0;
+        if (now - latest.ms > GATE_FILTER_GAP_MS) SyhFilter_Reset(&filter);
+        for (unsigned i = 0; i < 4u; ++i)
+        {
+            latest.raw[i] = adc_raw[i];
+            input[i] = (float)adc_raw[i];
+        }
+        SyhFilter_Push(&filter, input, latest.filtered);
+        latest.ms = now;
+        ++latest.seq;
+        latest.ready = 1;
+    }
 }
 
 void gate_poll(void)
 {
-    uint32_t now = g_control_uptime_ms;
-    uint16_t raw[4];
-    float input[4], filtered[4];
-    double adc[4];
-    uint32 irq;
-    uint8_t complete = 1, imu_ready;
-    unsigned i;
+    if (have_frame && gate_uptime_ms() - frame.sample_ms < GATE_SOLVE_INTERVAL_MS) return;
 
-    if (now == last_poll_ms) return;
-    /* Freeze the ADC reads, timestamp and attitude from the same control tick.
-     * Read each register exactly once. No waiting for a conversion in this section. */
-    irq = interrupt_global_disable();
-    now = g_control_uptime_ms;
-    last_poll_ms = now;
-    for (i = 0; i < 4; ++i) {
-        Ifx_VADC_RES result = IfxVadc_getResult(&MODULE_VADC.G[0], channels[i]);
-        if (!result.B.VF) complete = 0;
-        raw[i] = (uint16_t)(result.U & 0xfffu);
-    }
-    imu_ready = g_imu_ok && attitude_converged();
-    /* Qcar X-forward/Y-left/Z-up, coil front aligned with active IMU front.
-     * BC tilt uses nose-up and right-side-down; heading increases to the right. */
-    float pitch = -att.pitch, roll = att.roll, yaw = -att.yaw_wrapped;
+    const uint32 irq = interrupt_global_disable();
+    const gate_sample_t sample = latest;
     interrupt_global_enable(irq);
-    if (!complete) return;
+    if (!sample.ready || (have_frame && sample.seq == frame.sample_seq) ||
+        gate_uptime_ms() - sample.ms > GATE_MAX_AGE_MS) return;
 
-    if ((uint32_t)(now - last_sample_ms) > GATE_FILTER_GAP_MS) {
-        SyhFilter_Reset(&filter);
-        track.initialized = 0;
+    double adc[4];
+    BC_Result result;
+    for (unsigned i = 0; i < 4u; ++i)
+    {
+        frame.raw[i] = sample.raw[i];
+        frame.filtered[i] = sample.filtered[i];
+        adc[i] = sample.filtered[i];
     }
-    last_sample_ms = now;
-    ++sample_seq;
-    for (i = 0; i < 4; ++i) input[i] = (float)raw[i];
-    SyhFilter_Push(&filter, input, filtered);
-    if (have_frame && (uint32_t)(now - frame.sample_ms) < GATE_SOLVE_INTERVAL_MS) return;
-
-    for (i = 0; i < 4; ++i) {
-        frame.raw[i] = raw[i];
-        frame.filtered[i] = filtered[i];
-        adc[i] = filtered[i];
-    }
-    BC_Begin(&solver, adc, imu_ready ? pitch : NAN, roll);
-    BC_TrackApply(&solver, &track, yaw, now * 1000u);
-    frame.sample_seq = sample_seq;
-    frame.sample_ms = now;
-    frame.pitch_deg = pitch;
-    frame.roll_deg = roll;
-    frame.yaw_deg = yaw;
-    frame.bearing_deg = (float)solver.result.bearing_deg;
-    frame.field_norm = (float)solver.result.field_norm;
-    frame.flags = solver.result.flags;
-    frame.available = solver.result.available;
+    /* Test fixture is level. No IMU or yaw branch tracking is active. */
+    BC_Run(adc, 0.0, 0.0, &result);
+    frame.sample_seq = sample.seq;
+    frame.sample_ms = sample.ms;
+    frame.pitch_deg = frame.roll_deg = frame.yaw_deg = 0.0f;
+    frame.bearing_deg = (float)result.bearing_deg;
+    frame.field_norm = (float)result.field_norm;
+    frame.flags = result.flags;
+    frame.available = result.available;
     have_frame = 1;
+}
+
+gate_adc_snapshot_t gate_get_adc(void)
+{
+    gate_adc_snapshot_t snapshot = {{0}, 0};
+    const uint32 irq = interrupt_global_disable();
+    const uint32_t now = uptime_ms;
+    for (unsigned i = 0; i < 4u; ++i)
+    {
+        const uint8_t bit = (uint8_t)(1u << i);
+        if ((adc_seen & bit) && now - adc_ms[i] <= GATE_MAX_AGE_MS)
+        {
+            snapshot.raw[i] = adc_raw[i];
+            snapshot.fresh_mask |= bit;
+        }
+    }
+    interrupt_global_enable(irq);
+    return snapshot;
 }
 
 int gate_get(gate_observation_t *out)
 {
     if (!have_frame || !out) return 0;
     *out = frame;
-    out->age_ms = (uint32_t)(g_control_uptime_ms - frame.sample_ms);
-    if (out->age_ms > GATE_MAX_AGE_MS) {
+    out->age_ms = gate_uptime_ms() - frame.sample_ms;
+    if (out->age_ms > GATE_MAX_AGE_MS)
+    {
         out->flags |= BC_STALE;
         out->available = 0;
         out->bearing_deg = NAN;

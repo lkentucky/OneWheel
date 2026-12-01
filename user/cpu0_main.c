@@ -1,46 +1,68 @@
+/*********************************************************************************************************************
+ * TC264 Opensourec Library ¼´£¨TC264 ¿ªÔ´¿â£©ÊÇÒ»¸ö»ùÓÚ¹Ù·½ SDK ½Ó¿ÚµÄµÚÈı·½¿ªÔ´¿â
+ * Copyright (c) 2022 SEEKFREE Öğ·É¿Æ¼¼
+ *
+ * ±¾ÎÄ¼şÊÇ TC264 ¿ªÔ´¿âµÄÒ»²¿·Ö
+ *
+ * TC264 ¿ªÔ´¿â ÊÇÃâ·ÑÈí¼ş
+ * Äú¿ÉÒÔ¸ù¾İ×ÔÓÉÈí¼ş»ù½ğ»á·¢²¼µÄ GPL£¨GNU General Public License£¬¼´ GNUÍ¨ÓÃ¹«¹²Ğí¿ÉÖ¤£©µÄÌõ¿î
+ * ¼´ GPL µÄµÚ3°æ£¨¼´ GPL3.0£©»ò£¨ÄúÑ¡ÔñµÄ£©ÈÎºÎºóÀ´µÄ°æ±¾£¬ÖØĞÂ·¢²¼ºÍ/»òĞŞ¸ÄËü
+ *
+ * ±¾¿ªÔ´¿âµÄ·¢²¼ÊÇÏ£ÍûËüÄÜ·¢»Ó×÷ÓÃ£¬µ«²¢Î´¶ÔÆä×÷ÈÎºÎµÄ±£Ö¤
+ * ÉõÖÁÃ»ÓĞÒşº¬µÄÊÊÏúĞÔ»òÊÊºÏÌØ¶¨ÓÃÍ¾µÄ±£Ö¤
+ * ¸ü¶àÏ¸½ÚÇë²Î¼û GPL
+ *
+ * ÄúÓ¦¸ÃÔÚÊÕµ½±¾¿ªÔ´¿âµÄÍ¬Ê±ÊÕµ½Ò»·İ GPL µÄ¸±±¾
+ * Èç¹ûÃ»ÓĞ£¬Çë²ÎÔÄ<https://www.gnu.org/licenses/>
+ *
+ * ¶îÍâ×¢Ã÷£º
+ * ±¾¿ªÔ´¿âÊ¹ÓÃ GPL3.0 ¿ªÔ´Ğí¿ÉÖ¤Ğ­Òé ÒÔÉÏĞí¿ÉÉêÃ÷ÎªÒëÎÄ°æ±¾
+ * Ğí¿ÉÉêÃ÷Ó¢ÎÄ°æÔÚ libraries/doc ÎÄ¼ş¼ĞÏÂµÄ GPL3_permission_statement.txt ÎÄ¼şÖĞ
+ * Ğí¿ÉÖ¤¸±±¾ÔÚ libraries ÎÄ¼ş¼ĞÏÂ ¼´¸ÃÎÄ¼ş¼ĞÏÂµÄ LICENSE ÎÄ¼ş
+ * »¶Ó­¸÷Î»Ê¹ÓÃ²¢´«²¥±¾³ÌĞò µ«ĞŞ¸ÄÄÚÈİÊ±±ØĞë±£ÁôÖğ·É¿Æ¼¼µÄ°æÈ¨ÉùÃ÷£¨¼´±¾ÉùÃ÷£©
+ *
+ * ÎÄ¼şÃû³Æ          cpu0_main
+ * ¹«Ë¾Ãû³Æ          ³É¶¼Öğ·É¿Æ¼¼ÓĞÏŞ¹«Ë¾
+ * °æ±¾ĞÅÏ¢          ²é¿´ libraries/doc ÎÄ¼ş¼ĞÄÚ version ÎÄ¼ş °æ±¾ËµÃ÷
+ * ¿ª·¢»·¾³          ADS v1.9.4
+ * ÊÊÓÃÆ½Ì¨          TC264D
+ * µêÆÌÁ´½Ó          https://seekfree.taobao.com/
+ *
+ * ½ÓÏß¶¨Òå£º
+ *                  ------------------------------------
+ *                  TLD7002Çı¶¯Ä£¿é      µ¥Æ¬»ú¹Ü½Å
+ *                  SR0                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR0_PINºê¶¨Òå
+ *                  SR1                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR1_PINºê¶¨Òå
+ *                  SR2                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR2_PINºê¶¨Òå
+ *                  SR3                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR3_PINºê¶¨Òå
+ *                  SR4                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR4_PINºê¶¨Òå
+ *                  SR5                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR5_PINºê¶¨Òå
+ *                  SR6                 ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SR6_PINºê¶¨Òå
+ *                  SYNC                ²é¿´zf_device_dot_matrix_screen.h ÖĞ DOT_MATRIX_SCREEN_SYNC_PINºê¶¨Òå
+ *                  RX                  ²é¿´ zf_device_tld7002.h ÖĞ TLD7002_UART_RX ºê¶¨Òå
+ *                  HSLIL               ²é¿´ zf_device_tld7002.h ÖĞ TLD7002_UART_HLSIL ºê¶¨Òå
+ *                  HSLIH               Ğü¿Õ
+ *                  GPIN0               ²é¿´ zf_device_tld7002.h ÖĞ TLD7002_GPIN0_PIN ºê¶¨Òå
+ *                  GPIN1               Ğü¿Õ
+ *                  VCC                 8-15VµçÔ´
+ *                  3V3                 3.3VµçÔ´£¨¸øÄ£¿éÉÏµÄÍ¬²½µçÂ·¹©µç£©
+ *                  GND                 µçÔ´µØ
+ *                  ------------------------------------
+ * ĞŞ¸Ä¼ÇÂ¼
+ * ÈÕÆÚ              ×÷Õß                ±¸×¢
+ * 2024-03-12       seekfree            first version
+ ********************************************************************************************************************/
+
 #include "zf_common_headfile.h"
-
-#include "config.h"
-#include "Common/param.h"
-#include "Controller/control.h"
-#include "Estimation/Gate/gate.h"
-#include "Menu/menu.h"
-#include "Protocols/vofa.h"
-
-#pragma section all "cpu0_dsram"
-
-// CPU0ï¼šå±å¹•èœå•ã€æŒ‰é”®ã€Run Test å‘½ä»¤ä¸å§¿æ€æ³¢å½¢ã€‚
-// æ§åˆ¶åœ¨ CCU60_CH0 çš„ 1ms ä¸­æ–­é‡Œè·‘ï¼Œä¸»å¾ªç¯åªåšä¸èƒ½è¿›ä¸­æ–­çš„äº‹ï¼šåˆ·å±å’Œä¸²å£æ”¶å‘ã€‚
-// æ‘„åƒå¤´é‡‡é›†ä¸æ•´å¸§å›¾åƒå¤„ç†åœ¨ CPU1ï¼Œè§ cpu1_main.cã€‚
+#include "moto_app.h"
 
 int core0_main(void)
 {
     clock_init();
-
-    // ä¸è°ƒ debug_init()ï¼šUART0 å·²åœç”¨ï¼ŒRun Test å‘½ä»¤ä¸å§¿æ€æ³¢å½¢å‡èµ°æ— çº¿ä¸²å£ã€‚
-    // ips200_init() å†…éƒ¨ä¼šæŠŠ zf_assert / zf_log çš„è¾“å‡ºæ¥ç®¡åˆ°å±å¹•ä¸Šï¼Œæ–­è¨€ç…§æ ·çœ‹å¾—åˆ°ã€‚
-    ips200_set_dir(IPS200_PORTAIT);
-    ips200_init(IPS200_TYPE_SPI);
-    ips200_set_font(IPS200_8X16_FONT);
-    ips200_set_color(RGB565_WHITE, RGB565_BLACK);
-    ips200_full(RGB565_BLACK);
-    ips200_show_string(5, 5, "SYSTEM INIT");
-    ips200_show_string(5, 25, "Keep car still...");
-
-    gate_init();
-    control_init();                     // å†…éƒ¨ä¼šåš IMU é™æ­¢æ ‡å®šï¼Œè¿™å‡ ç§’è½¦å¿…é¡»ä¸åŠ¨
-    menu_init();
-
-    cpu_wait_event_ready();             // ç­‰ CPU1 ä¹Ÿåˆå§‹åŒ–å®Œ
+    initial_all();
+    cpu_wait_event_ready();
     while (TRUE)
     {
-        gate_poll();
-        vofa_cmd_poll();                // å…ˆæ¥å— Run Test å‘½ä»¤ï¼Œé¿å…å±å¹•åˆ·æ–°å¢åŠ è½¬å‘åŸºå‡†å»¶è¿Ÿ
-        menu_run();                     // æŒ‰é”®ä¸åˆ·å±
-        control_imu_recovery_poll();     // å…ˆç”»åˆå§‹åŒ–æç¤ºï¼Œå†åšå‰å°ä¼ æ„Ÿå™¨é…ç½®/å§¿æ€å¯¹é½
-        vofa_poll();                    // æŒ‰åˆ†é¢‘æŠŠæ³¢å½¢å¿«ç…§æ ¼å¼åŒ–è¿›ä¸Šè¡Œç¯
-        // ä¸²å£å­—èŠ‚çš„å®é™…æ”¶å‘åœ¨ 1ms ä¸­æ–­çš„ vofa_tick1ms() é‡Œï¼Œä¸å—ä¸Šé¢åˆ·å±æ‹–ç´¯
+        moto_app_poll();
     }
 }
-
-#pragma section all restore

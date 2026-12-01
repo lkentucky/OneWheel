@@ -1,6 +1,6 @@
 #ifndef STATION_WIFI_H
 #define STATION_WIFI_H
-#include "config.h"
+#include "moto_wifi_config.h"
 #include "zf_common_headfile.h"
 #if STATION_WIFI_ENABLED
 typedef struct
@@ -17,12 +17,15 @@ typedef struct
 
 void station_wifi_get_diag(station_wifi_diag_t *out);
 #endif
-/* Boot only, before the control timer. No reconnect/init in a running loop. */
+/* Foreground, while motor output is disabled. */
 uint8 station_wifi_init(void);
+void station_wifi_disable(void);
+#define STATION_WIFI_RX_DROPPED 0xffffu
 /* Foreground only. One bounded SPI transaction, no wait for module readiness.
  * Return bytes submitted, zero if busy/receiving/flushing, -1 on invalid reply.
- * rx must hold STATION_WIFI_RX_MAX bytes. All replies are delivered, even while
- * flushing UDP. Caller must retain tx data until a positive return.
+ * rx must hold STATION_WIFI_RX_MAX bytes. DATA replies can arrive while flushing
+ * UDP. STATION_WIFI_RX_DROPPED in *received means a malformed fragment.
+ * Caller must retain tx data until a positive return.
  */
 int station_wifi_step(const uint8 *tx, uint16 length, uint8 *rx, uint16 *received, uint32 now_ms);
 #endif
