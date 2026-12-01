@@ -9,12 +9,12 @@
 #define MOTO_PWM_HZ          500u
 #define MOTO_PWM_MAX         9800u
 
-#define MOTO_LEFT_ENC        TIM2_ENCODER /* P11 */
-#define MOTO_LEFT_ENC_A      TIM2_ENCODER_CH1_P33_7 /* P11.4 */
-#define MOTO_LEFT_ENC_B      TIM2_ENCODER_CH2_P33_6 /* P11.3 */
-#define MOTO_RIGHT_ENC       TIM4_ENCODER /* P13 */
-#define MOTO_RIGHT_ENC_A     TIM4_ENCODER_CH1_P02_8 /* P13.4 */
-#define MOTO_RIGHT_ENC_B     TIM4_ENCODER_CH2_P00_9 /* P13.3 */
+#define MOTO_LEFT_ENC        TIM5_ENCODER /* P12 */
+#define MOTO_LEFT_ENC_A      TIM5_ENCODER_CH1_P10_3 /* P12.4 */
+#define MOTO_LEFT_ENC_B      TIM5_ENCODER_CH2_P10_1 /* P12.3 */
+#define MOTO_RIGHT_ENC       TIM6_ENCODER /* P14 */
+#define MOTO_RIGHT_ENC_A     TIM6_ENCODER_CH1_P20_3 /* P14.4 */
+#define MOTO_RIGHT_ENC_B     TIM6_ENCODER_CH2_P20_0 /* P14.3 */
 
 #define MOTO_KEY_PAGE_PIN    P20_6        /* S3/K1 */
 #define MOTO_KEY_START_PIN   P20_7        /* S4/K2 */
