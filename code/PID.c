@@ -23,6 +23,18 @@ void moto_pid_reset(void)
     angle_divider = 0;
 }
 
+static float rate_pid(float requested_rate,float rate_dps)
+{
+    const float rate_error = requested_rate - rate_dps;
+    const float delta = moto_parameter[MP_RATE_KP] * (rate_error - last_rate_error) +
+                        moto_parameter[MP_RATE_KI] * rate_error +
+                        moto_parameter[MP_RATE_KD] * (rate_error - 2.0f * last_rate_error + prev_rate_error);
+    prev_rate_error = last_rate_error;
+    last_rate_error = rate_error;
+    rate_duty = clamp_symmetric(rate_duty + delta, moto_parameter[MP_PWM_LIMIT]);
+    return rate_duty;
+}
+
 float moto_pid_balance_2ms(float angle_deg, float rate_dps)
 {
     if (angle_divider == 0u)
@@ -35,14 +47,12 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps)
     }
     angle_divider ^= 1u;
 
-    const float rate_error = target_rate - rate_dps;
-    const float delta = moto_parameter[MP_RATE_KP] * (rate_error - last_rate_error) +
-                        moto_parameter[MP_RATE_KI] * rate_error +
-                        moto_parameter[MP_RATE_KD] * (rate_error - 2.0f * last_rate_error + prev_rate_error);
-    prev_rate_error = last_rate_error;
-    last_rate_error = rate_error;
-    rate_duty = clamp_symmetric(rate_duty + delta, moto_parameter[MP_PWM_LIMIT]);
-    return rate_duty;
+    return rate_pid(target_rate, rate_dps);
+}
+
+float moto_pid_rate_test_2ms(float rate_dps)
+{
+    return rate_pid(0.0f, rate_dps);
 }
 
 float moto_pid_target_rate(void)

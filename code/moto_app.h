@@ -2,11 +2,13 @@
 #define MOTO_APP_H
 #include "zf_common_typedef.h"
 
+#define MOTO_JOG_PWM_LIMIT 3000
+
 typedef struct {
     float roll, pitch, yaw, roll_rate, pitch_rate, target_rate;
     int encoder_left, encoder_right;
     uint16 pwm_left, pwm_right;
-    uint8 dir_left, dir_right, active, ready;
+    uint8 dir_left, dir_right, active, ready, motor_test;
     const char *state, *imu_state, *imu_fault;
 } moto_status_t;
 
@@ -20,6 +22,8 @@ void moto_encoder_tick_25ms(void);
 void moto_status_snapshot(moto_status_t *out);
 uint8 moto_stopped(void);
 uint8 moto_start_request(void);
+uint8 moto_rate_test_request(void);
+uint8 moto_motor_test_request(int left_pwm,int right_pwm);
 void moto_stop_request(void);
 uint8 moto_take_stop_key(void);
 uint8 moto_recalibrate_imu(void);

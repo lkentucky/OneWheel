@@ -11,23 +11,49 @@
 #include <math.h>
 #include <stdio.h>
 
-enum { PAGE_ROOT, PAGE_BALANCE, PAGE_PID, PAGE_ANGLE, PAGE_RATE, PAGE_ZERO,
+enum { PAGE_ROOT, PAGE_PID, PAGE_ZERO,
        PAGE_ATTITUDE, PAGE_MOTOR, PAGE_GATE, PAGE_WIFI, PAGE_STORAGE };
-enum { ACT_BALANCE, ACT_ZERO, ACT_IMU, ACT_WIFI, ACT_SAVE, ACT_LOAD, ACT_DEFAULTS };
-#define VISIBLE 7u
+enum { ACT_BALANCE, ACT_RATE, ACT_MOTOR_LEFT, ACT_MOTOR_RIGHT, ACT_MOTOR_BOTH,
+       ACT_ZERO, ACT_IMU, ACT_WIFI, ACT_SAVE, ACT_LOAD, ACT_DEFAULTS };
+/* IPS200 in portrait, 240 x 320 with 8 x 16 characters. */
+#define UI_COLUMNS     30u
+#define UI_CHAR_WIDTH   8u
+#define UI_ROW_HEIGHT  16u
+#define UI_LIST_Y      21u
+#define UI_VALUE_COL   14u
+#define UI_PAGE_COL    22u
+#define UI_STATUS_Y   277u
+#define UI_FOOTER_Y   302u
+#define VISIBLE        13u
 
-static Menu_Item *page, *root, *editing, *confirm;
+static Menu_Item *page, *editing, *confirm;
 static const char *notice;
-static float draft, zero_sum, zero_min, zero_max;
-static uint32 last_draw, notice_ms, confirm_ms, zero_ms, release_ms;
-static uint8 dirty, zero_count, zero_axis, zero_pending, ignore_enter, release_seen;
+static float zero_sum, zero_min, zero_max;
+static int motor_pwm[2];
+static const moto_parameter_desc motor_pwm_desc[2] = {
+    {"", "Left PWM", "Motor", 0, -MOTO_JOG_PWM_LIMIT, MOTO_JOG_PWM_LIMIT, 100, 1},
+    {"", "Right PWM", "Motor", 0, -MOTO_JOG_PWM_LIMIT, MOTO_JOG_PWM_LIMIT, 100, 1}
+};
+static uint32 last_draw, last_revision, notice_ms, confirm_ms, zero_ms, release_ms;
+static uint8 dirty, last_active, zero_count, zero_axis, zero_pending, ignore_enter, release_seen;
 
-static void show_line(uint16 y,const char *message,uint16 color)
+static void show_field(uint16 column,uint16 y,unsigned width,const char *text,uint16 color)
 {
-    char line[39];
-    (void)snprintf(line,sizeof(line),"%-38.38s",message);
+    char line[UI_COLUMNS+1u];
+    (void)snprintf(line,sizeof(line),"%-*.*s",(int)width,(int)width,text);
     ips200_set_color(color,RGB565_BLACK);
-    ips200_show_string(0,y,line);
+    ips200_show_string((uint16)(column*UI_CHAR_WIDTH),y,line);
+}
+
+static void show_line(uint16 y,const char *text,uint16 color)
+{
+    show_field(0,y,UI_COLUMNS,text,color);
+}
+
+static void show_columns(uint16 y,const char *label,uint16 label_color,const char *value,uint16 value_color)
+{
+    show_field(0,y,UI_VALUE_COL,label,label_color);
+    show_field(UI_VALUE_COL,y,UI_COLUMNS-UI_VALUE_COL,value,value_color);
 }
 
 #include "moto_gate_view.inc"
@@ -48,6 +74,40 @@ static void action(Menu_Item *parent,const char *name,uint8 id)
     (void)Menu_Tree_Add(parent,name,MENU_Action,parent->page,id,0);
 }
 
+static void add_back(Menu_Item *parent)
+{
+    (void)Menu_Tree_Add(parent,"Back",MENU_Back,parent->page,0,0);
+}
+
+static uint8 fixed_step(const moto_parameter_desc *d)
+{
+    return d->integer && d->minimum>=-1.0f && d->maximum<=1.0f;
+}
+
+static float parameter_step(const Menu_Item *node)
+{
+    const moto_parameter_desc *d=node->data;
+    return Menu_Edit_Step(node,d->step,d->integer,fixed_step(d));
+}
+
+static float parameter_value(const Menu_Item *node)
+{
+    const moto_parameter_desc *d=node->data;
+    return node->page==PAGE_MOTOR ? (float)motor_pwm[d-motor_pwm_desc] : moto_parameter[d-moto_parameter_table];
+}
+
+/* Adapted from the previous OneWheel menu: each Up/Down applies one step. */
+static void edit_current_parameter(float direction)
+{
+    const moto_parameter_desc *d=editing->data;
+    float value=parameter_value(editing)+direction*parameter_step(editing);
+    if (value<d->minimum) value=d->minimum;
+    if (value>d->maximum) value=d->maximum;
+    if (editing->page==PAGE_MOTOR) motor_pwm[d-motor_pwm_desc]=(int)value;
+    else (void)moto_params_set((unsigned)(d-moto_parameter_table),value);
+    dirty=1;
+}
+
 static void open_page(Menu_Item *next)
 {
     page=next;
@@ -61,101 +121,139 @@ static void open_page(Menu_Item *next)
 void moto_menu_init(void)
 {
     Menu_Tree_Reset();
-    root=folder(0,"OneWheel V2.6",PAGE_ROOT);
-    Menu_Item *balance=folder(root,"Balance",PAGE_BALANCE);
-    action(balance,"Start / Stop",ACT_BALANCE);
+    Menu_Item *root=folder(0,"OneWheel V2.6",PAGE_ROOT);
+    action(root,"Start balance",ACT_BALANCE);
     Menu_Item *pid=folder(root,"PID",PAGE_PID);
-    Menu_Item *angle=folder(pid,"Angle",PAGE_ANGLE);
-    Menu_Item *rate=folder(pid,"Rate",PAGE_RATE);
-    for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(angle,i);
-    for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(rate,i);
+    for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(pid,i);
+    for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(pid,i);
+    action(pid,"Start Rate Test",ACT_RATE);
+    action(pid,"Start Balance Test",ACT_BALANCE);
+    action(pid,"Save to Flash",ACT_SAVE);
+    add_back(pid);
 
     Menu_Item *zero=folder(root,"Zero",PAGE_ZERO);
     item_param(zero,MP_AXIS);
     item_param(zero,MP_ZERO);
     action(zero,"Capture level zero",ACT_ZERO);
+    add_back(zero);
 
     Menu_Item *imu_page=folder(root,"Attitude",PAGE_ATTITUDE);
     action(imu_page,"Recalibrate IMU",ACT_IMU);
-    (void)folder(root,"Motor",PAGE_MOTOR);
+    add_back(imu_page);
+    Menu_Item *motor=folder(root,"Motor",PAGE_MOTOR);
+    for (unsigned i=0;i<2u;++i)
+        (void)Menu_Tree_Add(motor,motor_pwm_desc[i].label,MENU_Parameter,PAGE_MOTOR,0,&motor_pwm_desc[i]);
+    action(motor,"Test Left",ACT_MOTOR_LEFT);
+    action(motor,"Test Right",ACT_MOTOR_RIGHT);
+    action(motor,"Test Both",ACT_MOTOR_BOTH);
+    add_back(motor);
     (void)folder(root,"Gate Debug",PAGE_GATE);
     Menu_Item *wifi=folder(root,"WiFi SPI",PAGE_WIFI);
     action(wifi,"Connect / Disconnect",ACT_WIFI);
+    add_back(wifi);
     Menu_Item *storage=folder(root,"Storage",PAGE_STORAGE);
     action(storage,"Save to Flash",ACT_SAVE);
     action(storage,"Load saved set",ACT_LOAD);
     action(storage,"Restore defaults",ACT_DEFAULTS);
-    open_page(balance);
+    add_back(storage);
+    open_page(root);
 }
 
 static const char *label_for(const Menu_Item *node,const moto_status_t *s)
 {
     if (node->kind!=MENU_Action) return node->name;
-    if (node->group==ACT_BALANCE) return s->active ? "Stop" : "Start balance";
+    if (s->active && node==page->cursor) return "Stop";
+    if (node->group==ACT_BALANCE) return node->name;
     if (node->group==ACT_WIFI) return moto_wifi_connected() ? "Disconnect" : "Connect";
     return node->name;
 }
 
-static void draw(uint32 now)
+static void draw_list(const moto_status_t *s)
+{
+    char text[40], value[24];
+    const unsigned selected=page->cursor ? (unsigned)page->cursor->rank+1u : 1u;
+    const unsigned total=page->sons ? (unsigned)page->sons : 1u;
+
+    show_field(0,2,UI_PAGE_COL,page->name,editing?RGB565_RED:RGB565_WHITE);
+    (void)snprintf(text,sizeof(text),"%u/%u",selected,total);
+    show_field(UI_PAGE_COL,2,UI_COLUMNS-UI_PAGE_COL,text,RGB565_GRAY);
+
+    for (unsigned i=0;i<VISIBLE && page->top+i<page->sons;++i)
+    {
+        const Menu_Item *node=Menu_Tree_Child(page,(uint16)(page->top+i));
+        const uint8 chosen=(uint8)(node==page->cursor);
+        const uint16 color=chosen?RGB565_YELLOW:RGB565_WHITE;
+        const uint16 y=(uint16)(UI_LIST_Y+i*UI_ROW_HEIGHT);
+        const char marker=editing==node?'*':chosen?'>':' ';
+        (void)snprintf(text,sizeof(text),"%c %s",marker,label_for(node,s));
+        if (node->kind!=MENU_Parameter)
+        {
+            show_line(y,text,color);
+            continue;
+        }
+
+        const moto_parameter_desc *d=node->data;
+        const float setting=parameter_value(node);
+        const float step=parameter_step(node);
+        const int decimals=d->integer?0:(int)Menu_Edit_Decimals(step,3u);
+        (void)snprintf(value,sizeof(value),"%.*f",decimals,(double)setting);
+        show_columns(y,text,color,value,editing==node?RGB565_RED:RGB565_GREEN);
+    }
+}
+
+static void draw(uint32 now,uint8 redraw)
 {
     const uint8 axis=(uint8)moto_parameter[MP_AXIS];
     moto_status_t s;
     char line[64];
     moto_status_snapshot(&s);
-    (void)snprintf(line,sizeof(line),"%s  |  %s",page->name,s.state);
-    show_line(0,line,RGB565_CYAN);
-
-    for (unsigned i=0;i<VISIBLE && page->top+i<page->sons;++i)
-    {
-        Menu_Item *node=Menu_Tree_Child(page,(uint16)(page->top+i));
-        const uint8 chosen=(uint8)(node==page->cursor);
-        const char *label=label_for(node,&s);
-        if (node->kind==MENU_Parameter)
-        {
-            const moto_parameter_desc *d=node->data;
-            const float v=editing==node?draft:moto_parameter[d-moto_parameter_table];
-            if (d->integer) (void)snprintf(line,sizeof(line),"%c %-17s %6.0f",chosen?'>':' ',label,(double)v);
-            else
-            {
-                const float step=Menu_Edit_Step(node,d->step,0,0);
-                const int decimals=editing==node ? (int)Menu_Edit_Decimals(step,3u) : 3;
-                (void)snprintf(line,sizeof(line),"%c %-17s %8.*f",chosen?'>':' ',label,decimals,(double)v);
-            }
-        }
-        else (void)snprintf(line,sizeof(line),"%c %s",chosen?'>':' ',label);
-        show_line((uint16)(24u+i*20u),line,chosen?RGB565_YELLOW:RGB565_WHITE);
-    }
+    const uint32 revision=moto_params_revision();
+    if (redraw || s.active!=last_active || revision!=last_revision) draw_list(&s);
+    last_active=s.active;
+    last_revision=revision;
 
     switch (page->page)
     {
-    case PAGE_BALANCE:
-        (void)snprintf(line,sizeof(line),"%s %+6.2f  Target %+6.2f deg",
-            axis?"Pitch":"Roll",(double)(axis?s.pitch:s.roll),(double)moto_parameter[MP_ZERO]);
-        show_line(50,line,RGB565_WHITE);
-        (void)snprintf(line,sizeof(line),"Rate %+6.1f  Goal %+6.1f dps",
-            (double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
-        show_line(72,line,RGB565_WHITE);
-        (void)snprintf(line,sizeof(line),"PWM L %u  R %u",(unsigned)s.pwm_left,(unsigned)s.pwm_right);
-        show_line(94,line,RGB565_WHITE);
-        show_line(116,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
-        show_line(138,s.imu_fault,RGB565_YELLOW);
+    case PAGE_ROOT:
+        show_columns(156,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
+        (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis?s.pitch:s.roll),(double)moto_parameter[MP_ZERO]);
+        show_columns(172,axis?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
+        show_columns(188,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"L %u / R %u",(unsigned)s.pwm_left,(unsigned)s.pwm_right);
+        show_columns(204,"PWM",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(220,"IMU",RGB565_WHITE,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
+        show_columns(236,"WiFi",RGB565_WHITE,moto_wifi_connected()?"UDP CONFIGURED":"OFF",
+                     moto_wifi_connected()?RGB565_GREEN:RGB565_GRAY);
+        show_line(252,s.imu_fault,RGB565_RED);
+        break;
+    case PAGE_PID:
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
+        show_columns(232,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(252,axis?"Test Pitch":"Test Roll",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
         break;
     case PAGE_ZERO:
     case PAGE_ATTITUDE:
-        (void)snprintf(line,sizeof(line),"Roll %+7.2f  Pitch %+7.2f",(double)s.roll,(double)s.pitch);
-        show_line(92,line,RGB565_WHITE);
-        (void)snprintf(line,sizeof(line),"Rate R %+6.1f  P %+6.1f",(double)s.roll_rate,(double)s.pitch_rate);
-        show_line(114,line,RGB565_WHITE);
-        show_line(136,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
-        show_line(158,s.imu_fault,RGB565_YELLOW);
+        (void)snprintf(line,sizeof(line),"%+.2f deg",(double)s.roll);
+        show_columns(100,"Roll",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+.2f deg",(double)s.pitch);
+        show_columns(120,"Pitch",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+.2f deg",(double)s.yaw);
+        show_columns(140,"Yaw",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll_rate,(double)s.pitch_rate);
+        show_columns(160,"Rate R / P",RGB565_WHITE,line,RGB565_CYAN);
+        show_line(184,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
+        show_line(204,s.imu_fault,RGB565_RED);
         break;
     case PAGE_MOTOR:
-        (void)snprintf(line,sizeof(line),"Left  PWM %u DIR %u",(unsigned)s.pwm_left,(unsigned)s.dir_left);
-        show_line(30,line,RGB565_WHITE);
-        (void)snprintf(line,sizeof(line),"Right PWM %u DIR %u",(unsigned)s.pwm_right,(unsigned)s.dir_right);
-        show_line(55,line,RGB565_WHITE);
-        (void)snprintf(line,sizeof(line),"ENC L %+d  R %+d /25ms",s.encoder_left,s.encoder_right);
-        show_line(80,line,RGB565_WHITE);
+        (void)snprintf(line,sizeof(line),"%u / %u",(unsigned)s.pwm_left,(unsigned)s.dir_left);
+        show_columns(132,"Left PWM/DIR",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%u / %u",(unsigned)s.pwm_right,(unsigned)s.dir_right);
+        show_columns(152,"Right PWM/DIR",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+d / %+d",s.encoder_left,s.encoder_right);
+        show_columns(172,"ENC L / R",RGB565_WHITE,line,RGB565_CYAN);
+        show_line(192,"Counts per 25 ms",RGB565_GRAY);
+        show_columns(212,"Motor",RGB565_WHITE,s.state,s.motor_test?RGB565_GREEN:RGB565_GRAY);
         break;
     case PAGE_GATE:
         show_line(20,"LEVEL   RAW      FILTERED",RGB565_CYAN);
@@ -165,7 +263,7 @@ static void draw(uint32 now)
     {
         station_wifi_diag_t d;
         station_wifi_get_diag(&d);
-        show_line(54,moto_wifi_connected()?"UDP CONFIGURED":"OFF",moto_wifi_connected()?RGB565_GREEN:RGB565_YELLOW);
+        show_line(60,moto_wifi_connected()?"UDP CONFIGURED":"OFF",moto_wifi_connected()?RGB565_GREEN:RGB565_YELLOW);
         (void)snprintf(line,sizeof(line),"PC %s:%s",STATION_WIFI_PC_IP,STATION_WIFI_PC_PORT);
         show_line(77,line,RGB565_WHITE);
         (void)snprintf(line,sizeof(line),"UDP local %s",STATION_WIFI_LOCAL_PORT);
@@ -175,22 +273,26 @@ static void draw(uint32 now)
         break;
     }
     case PAGE_STORAGE:
-        show_line(100,moto_params_status(),RGB565_WHITE);
+        show_line(104,moto_params_status(),RGB565_WHITE);
         break;
     default: break;
     }
 
     if (editing)
     {
-        const moto_parameter_desc *d=editing->data;
-        (void)snprintf(line,sizeof(line),"Step %.3g  Hold K3: change",(double)Menu_Edit_Step(editing,d->step,d->integer,d->integer));
-        show_line(186,line,RGB565_YELLOW);
+        (void)snprintf(line,sizeof(line),"Step %.3g  (RAM)",(double)parameter_step(editing));
+        show_line(UI_STATUS_Y,line,RGB565_YELLOW);
+        show_line(UI_FOOTER_Y,"K1/2 +/-  K3 Step  K4 Back",RGB565_GRAY);
     }
-    else if (confirm) show_line(186,"K3 again to confirm",RGB565_YELLOW);
-    else if (notice && now-notice_ms<3000u) show_line(186,notice,RGB565_YELLOW);
-    else if (zero_pending) show_line(186,"Keep still: sampling zero",RGB565_YELLOW);
-    else show_line(186,"",RGB565_WHITE);
-    show_line(212,s.active?"K3 Stop":"K1 Up  K2 Down  K3 OK  K4 Back",RGB565_GRAY);
+    else
+    {
+        if (confirm) show_line(UI_STATUS_Y,"K3 again to confirm",RGB565_YELLOW);
+        else if (notice && now-notice_ms<3000u) show_line(UI_STATUS_Y,notice,RGB565_YELLOW);
+        else if (zero_pending) show_line(UI_STATUS_Y,"Keep still: sampling zero",RGB565_YELLOW);
+        else show_line(UI_STATUS_Y,"",RGB565_WHITE);
+        const char *keys=s.active?"K3 / K4 Stop":page->sons?"K1 Up K2 Dn K3 OK K4 Back":"K4 Back";
+        show_line(UI_FOOTER_Y,keys,RGB565_GRAY);
+    }
 }
 
 static void message(const char *text,uint32 now)
@@ -210,6 +312,19 @@ static void run_action(uint8 id,uint32 now)
     case ACT_BALANCE:
         message(moto_start_request()?"START REQUESTED":"IMU NOT READY",now);
         break;
+    case ACT_RATE:
+        message(moto_rate_test_request()?"RATE TEST REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_MOTOR_LEFT:
+    case ACT_MOTOR_RIGHT:
+    case ACT_MOTOR_BOTH:
+    {
+        const int left=id==ACT_MOTOR_RIGHT?0:motor_pwm[0];
+        const int right=id==ACT_MOTOR_LEFT?0:motor_pwm[1];
+        message((!left && !right)?"SET PWM FIRST":
+                moto_motor_test_request(left,right)?"PWM TEST RUNNING":"START BLOCKED",now);
+        break;
+    }
     case ACT_ZERO:
         zero_axis=(uint8)moto_parameter[MP_AXIS];
         zero_pending=1;
@@ -229,14 +344,14 @@ static void run_action(uint8 id,uint32 now)
         }
         else
         {
-            show_line(186,"CONNECTING ...",RGB565_YELLOW);
+            show_line(UI_STATUS_Y,"CONNECTING ...",RGB565_YELLOW);
             const uint8 ok=moto_wifi_connect();
             message(ok?"UDP CONFIGURED":"WiFi CONNECT FAIL",gate_uptime_ms());
         }
         break;
     case ACT_SAVE:
-        show_line(186,"SAVING ...",RGB565_YELLOW);
-        message(moto_save_parameters()?"SAVED / KEEP STILL":"SAVE FAILED",gate_uptime_ms());
+        show_line(UI_STATUS_Y,"SAVING ...",RGB565_YELLOW);
+        message(moto_save_parameters()?"ALL SAVED / KEEP STILL":"SAVE FAILED",gate_uptime_ms());
         break;
     case ACT_LOAD:
         message(moto_params_load()?"FLASH SET LOADED":"NO VALID SAVED SET",now);
@@ -281,33 +396,39 @@ static void capture_zero(uint32 now)
     }
 }
 
-static uint8 take_key(key_index_enum key)
+/* Previous menu repeat behavior for Up/Down, with a single event for K3/K4. */
+static uint8 take_key(key_index_enum key,uint32 now,uint8 repeat)
 {
-    const uint32 irq=interrupt_global_disable();
     static uint8 long_seen[KEY_NUMBER];
-    key_state_enum v=key_get_state(key);
-    if (v==KEY_LONG_PRESS)
-    {
-        if (long_seen[key]) v=KEY_RELEASE;
-        long_seen[key]=1;
-    }
-    else
+    static uint32 last_repeat[KEY_NUMBER];
+    const uint32 irq=interrupt_global_disable();
+    const key_state_enum state=key_get_state(key);
+    if (state==KEY_SHORT_PRESS) key_clear_state(key);
+    interrupt_global_enable(irq);
+
+    if (state!=KEY_LONG_PRESS)
     {
         long_seen[key]=0;
-        if (v==KEY_SHORT_PRESS) key_clear_state(key);
+        return state==KEY_SHORT_PRESS;
     }
-    interrupt_global_enable(irq);
-    return (uint8)v;
+    if (repeat && (!long_seen[key] || now-last_repeat[key]>=120u))
+    {
+        long_seen[key]=1;
+        last_repeat[key]=now;
+        return 1;
+    }
+    return 0;
 }
 
 void moto_menu_poll(uint32 now)
 {
-    const uint8 up=take_key(KEY_1), down=take_key(KEY_2), back=take_key(KEY_4);
-    uint8 enter=take_key(KEY_3);
+    const uint8 up=take_key(KEY_1,now,1), down=take_key(KEY_2,now,1);
+    const uint8 back=take_key(KEY_4,now,0);
+    uint8 enter=take_key(KEY_3,now,0);
     if (moto_take_stop_key()) { ignore_enter=1; release_seen=0; }
     if (ignore_enter)
     {
-        enter=KEY_RELEASE;
+        enter=0;
         if (gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW) release_seen=0;
         else if (!release_seen) { release_seen=1; release_ms=now; }
         else if (now-release_ms>=20u) ignore_enter=0;
@@ -315,54 +436,42 @@ void moto_menu_poll(uint32 now)
 
     if (!moto_stopped())
     {
-        if (back==KEY_SHORT_PRESS) moto_stop_request();
+        if (back) moto_stop_request();
     }
     else
     {
         if (confirm && now-confirm_ms>=3000u) { confirm=0; dirty=1; }
         if (up || down || back) { confirm=0; zero_pending=0; }
-        if (back==KEY_SHORT_PRESS)
+        if (back)
         {
             if (editing) { editing=0; dirty=1; }
             else if (page->Father) open_page(page->Father);
         }
         else if (editing)
         {
-            const moto_parameter_desc *d=editing->data;
-            if (up==KEY_SHORT_PRESS || down==KEY_SHORT_PRESS)
+            if (up || down) edit_current_parameter(up?1.0f:-1.0f);
+            if (enter)
             {
-                draft+=(up==KEY_SHORT_PRESS?1.0f:-1.0f)*Menu_Edit_Step(editing,d->step,d->integer,d->integer);
-                if (draft<d->minimum) draft=d->minimum;
-                if (draft>d->maximum) draft=d->maximum;
+                const moto_parameter_desc *d=editing->data;
+                (void)Menu_Edit_Cycle(editing,d->step,d->integer,fixed_step(d));
                 dirty=1;
-            }
-            if (enter==KEY_LONG_PRESS)
-            {
-                (void)Menu_Edit_Cycle(editing,d->step,d->integer,d->integer);
-                dirty=1;
-            }
-            if (enter==KEY_SHORT_PRESS)
-            {
-                message(moto_params_set((unsigned)(d-moto_parameter_table),draft)?"APPLIED TO RAM":"INVALID VALUE",now);
-                editing=0;
             }
         }
-        else if (up==KEY_SHORT_PRESS || down==KEY_SHORT_PRESS)
+        else if (up || down)
         {
-            Menu_Tree_Move(page,up==KEY_SHORT_PRESS?-1:1,VISIBLE);
+            Menu_Tree_Move(page,up?-1:1,VISIBLE);
             dirty=1;
         }
-        else if (enter==KEY_SHORT_PRESS && page->cursor)
+        else if (enter && page->cursor)
         {
             Menu_Item *node=page->cursor;
             if (node->kind==MENU_Folder) open_page(node);
             else if (node->kind==MENU_Parameter)
             {
-                const moto_parameter_desc *d=node->data;
                 editing=node;
-                draft=moto_parameter[d-moto_parameter_table];
                 dirty=1;
             }
+            else if (node->kind==MENU_Back && page->Father) open_page(page->Father);
             else if (node->kind==MENU_Action)
             {
                 if (node->group==ACT_WIFI || confirm==node)
@@ -380,7 +489,8 @@ void moto_menu_poll(uint32 now)
     if (dirty || now-last_draw>=125u)
     {
         last_draw=now;
+        const uint8 redraw=dirty;
         dirty=0;
-        draw(now);
+        draw(now,redraw);
     }
 }

@@ -10,8 +10,14 @@
 #include "Protocols/moto_wireless.h"
 #include <math.h>
 
-enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_TILT, MOTO_IMU_WAIT };
+enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_RATE_TEST, MOTO_MOTOR_TEST, MOTO_TILT, MOTO_IMU_WAIT };
+static int motor_test_left, motor_test_right;
 static volatile uint8 state, start_requested, stop_requested, physical_stop;
+
+static uint8 output_active(void)
+{
+    return state==MOTO_ACTIVE || state==MOTO_RATE_TEST || state==MOTO_MOTOR_TEST;
+}
 enum { IMU_START_FAILED, IMU_CALIBRATING, IMU_WARMING, IMU_READY, IMU_FAILED };
 static volatile uint8 imu_phase;
 static int encoder_left, encoder_right;
@@ -121,7 +127,7 @@ void moto_control_tick_2ms(void)
     const float angle = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch : att.roll;
     const float rate = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch_rate : att.roll_rate;
     const float tilt = fabsf(angle - moto_parameter[MP_ZERO]);
-    const uint8 key_stop=(uint8)(state==MOTO_ACTIVE && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
+    const uint8 key_stop=(uint8)(output_active() && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
     if (key_stop) physical_stop=1;
     if (stop_requested || key_stop)
     {
@@ -131,19 +137,28 @@ void moto_control_tick_2ms(void)
     }
     if (start_requested)
     {
-        start_requested = 0;
-        if (state != MOTO_ACTIVE)
+        const uint8 requested=start_requested;
+        start_requested=0;
+        if (!output_active())
         {
-            if (imu_phase != IMU_READY) stop_control(MOTO_IMU_WAIT);
+            if (requested==MOTO_MOTOR_TEST)
+                state=MOTO_MOTOR_TEST;
+            else if (imu_phase != IMU_READY) stop_control(MOTO_IMU_WAIT);
             else if (!isfinite(tilt) || !isfinite(rate) || tilt > MOTO_START_TILT_DEG) stop_control(MOTO_TILT);
             else
             {
                 moto_pid_reset();
-                state = MOTO_ACTIVE;
+                state=requested;
             }
         }
     }
-    if (state != MOTO_ACTIVE) return;
+    if (state==MOTO_MOTOR_TEST)
+    {
+        drive_channel(MOTO_LEFT_PWM,MOTO_LEFT_DIR,&left_output,(float)motor_test_left);
+        drive_channel(MOTO_RIGHT_PWM,MOTO_RIGHT_DIR,&right_output,(float)motor_test_right);
+        return;
+    }
+    if (!output_active()) return;
     if (imu_phase != IMU_READY)
     {
         stop_control(MOTO_IMU_WAIT);
@@ -155,7 +170,7 @@ void moto_control_tick_2ms(void)
         return;
     }
     /* Zero forward command: both channels get the HITSZ corrective term. */
-    const float duty = moto_pid_balance_2ms(angle, rate);
+    const float duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(rate) : moto_pid_balance_2ms(angle, rate);
     if (!isfinite(duty))
     {
         stop_control(MOTO_IMU_WAIT);
@@ -174,9 +189,11 @@ void moto_status_snapshot(moto_status_t *out)
     out->encoder_left=encoder_left; out->encoder_right=encoder_right;
     out->pwm_left=left_output.duty; out->pwm_right=right_output.duty;
     out->dir_left=left_output.dir; out->dir_right=right_output.dir;
-    out->active=(uint8)(state==MOTO_ACTIVE);
+    out->active=output_active();
+    out->motor_test=(uint8)(state==MOTO_MOTOR_TEST);
     out->ready=(uint8)(imu_phase==IMU_READY);
-    out->state=out->active ? "RUNNING" : state==MOTO_TILT ? "TILT STOP" : "STOPPED";
+    out->state=out->motor_test ? "PWM TEST" : state==MOTO_RATE_TEST ? "RATE TEST" :
+               out->active ? "RUNNING" : state==MOTO_TILT ? "TILT STOP" : "STOPPED";
     out->imu_state=imu_phase==IMU_READY ? "READY" : imu_phase==IMU_WARMING ? "WARMUP" :
                    imu_phase==IMU_CALIBRATING ? "CAL / KEEP STILL" :
                    imu_phase==IMU_START_FAILED ? "INIT FAIL" : "FAULT";
@@ -187,14 +204,43 @@ void moto_status_snapshot(moto_status_t *out)
 
 uint8 moto_stopped(void)
 {
-    return (uint8)(state!=MOTO_ACTIVE && !start_requested);
+    return (uint8)(!start_requested && !output_active());
+}
+
+static uint8 request_balance(uint8 mode)
+{
+    const uint32 irq=interrupt_global_disable();
+    const uint8 allowed=moto_stopped() && !stop_requested && imu_phase==IMU_READY;
+    if (allowed) start_requested=mode;
+    interrupt_global_enable(irq);
+    return allowed;
 }
 
 uint8 moto_start_request(void)
 {
-    if (!moto_stopped() || stop_requested || imu_phase!=IMU_READY) return 0;
-    start_requested=1;
-    return 1;
+    return request_balance(MOTO_ACTIVE);
+}
+
+uint8 moto_rate_test_request(void)
+{
+    return request_balance(MOTO_RATE_TEST);
+}
+
+uint8 moto_motor_test_request(int left_pwm,int right_pwm)
+{
+    if ((!left_pwm && !right_pwm) || left_pwm < -MOTO_JOG_PWM_LIMIT ||
+        left_pwm > MOTO_JOG_PWM_LIMIT || right_pwm < -MOTO_JOG_PWM_LIMIT ||
+        right_pwm > MOTO_JOG_PWM_LIMIT) return 0;
+    const uint32 irq=interrupt_global_disable();
+    const uint8 allowed=moto_stopped() && !stop_requested;
+    if (allowed)
+    {
+        motor_test_left=left_pwm;
+        motor_test_right=right_pwm;
+        start_requested=MOTO_MOTOR_TEST;
+    }
+    interrupt_global_enable(irq);
+    return allowed;
 }
 
 void moto_stop_request(void)

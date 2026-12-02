@@ -13,7 +13,7 @@ void initial_all(void)
     encoder_quad_init(MOTO_RIGHT_ENC, MOTO_RIGHT_ENC_A, MOTO_RIGHT_ENC_B);
 
     key_init(5);
-    ips200_set_dir(IPS200_CROSSWISE);
+    ips200_set_dir(IPS200_PORTAIT);
     ips200_init(MOTO_LCD_TYPE);
     ips200_set_font(IPS200_8X16_FONT);
     moto_app_init();
