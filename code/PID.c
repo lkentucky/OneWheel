@@ -39,7 +39,7 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps)
 {
     if (angle_divider == 0u)
     {
-        const float error = moto_parameter[MP_ZERO] - angle_deg;
+        const float error = moto_angle_delta_deg(moto_parameter[moto_active_zero_id()],angle_deg);
         const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
         angle_integral = clamp_symmetric(angle_integral + error, MOTO_ANGLE_I_LIMIT);
         target_rate = moto_parameter[MP_ANGLE_KP] * inner + moto_parameter[MP_ANGLE_KP_OUTER] * (error-inner) +

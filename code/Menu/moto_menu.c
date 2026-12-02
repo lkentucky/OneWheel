@@ -8,6 +8,7 @@
 #include "moto_app.h"
 #include "moto_board.h"
 #include "moto_params.h"
+#include "PID.h"
 #include <math.h>
 #include <stdio.h>
 
@@ -28,14 +29,17 @@ enum { ACT_BALANCE, ACT_RATE, ACT_MOTOR_LEFT, ACT_MOTOR_RIGHT, ACT_MOTOR_BOTH,
 
 static Menu_Item *page, *editing, *confirm;
 static const char *notice;
-static float zero_sum, zero_min, zero_max;
+static struct
+{
+    float reference, sum, minimum, maximum;
+} zero_samples[2];
 static int motor_pwm[2];
 static const moto_parameter_desc motor_pwm_desc[2] = {
     {"", "Left PWM", "Motor", 0, -MOTO_JOG_PWM_LIMIT, MOTO_JOG_PWM_LIMIT, 100, 1},
     {"", "Right PWM", "Motor", 0, -MOTO_JOG_PWM_LIMIT, MOTO_JOG_PWM_LIMIT, 100, 1}
 };
 static uint32 last_draw, last_revision, notice_ms, confirm_ms, zero_ms, release_ms;
-static uint8 dirty, last_active, zero_count, zero_axis, zero_pending, ignore_enter, release_seen;
+static uint8 dirty, last_active, zero_count, zero_pending, ignore_enter, release_seen;
 
 static void show_field(uint16 column,uint16 y,unsigned width,const char *text,uint16 color)
 {
@@ -128,13 +132,15 @@ void moto_menu_init(void)
     for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(pid,i);
     action(pid,"Start Rate Test",ACT_RATE);
     action(pid,"Start Balance Test",ACT_BALANCE);
+    item_param(pid,MP_AXIS);
     action(pid,"Save to Flash",ACT_SAVE);
     add_back(pid);
 
     Menu_Item *zero=folder(root,"Zero",PAGE_ZERO);
-    item_param(zero,MP_AXIS);
-    item_param(zero,MP_ZERO);
-    action(zero,"Capture level zero",ACT_ZERO);
+    item_param(zero,MP_ROLL_ZERO);
+    item_param(zero,MP_PITCH_ZERO);
+    action(zero,"Capture both upright",ACT_ZERO);
+    action(zero,"Save to Flash",ACT_SAVE);
     add_back(zero);
 
     Menu_Item *imu_page=folder(root,"Attitude",PAGE_ATTITUDE);
@@ -196,7 +202,10 @@ static void draw_list(const moto_status_t *s)
         const float setting=parameter_value(node);
         const float step=parameter_step(node);
         const int decimals=d->integer?0:(int)Menu_Edit_Decimals(step,3u);
-        (void)snprintf(value,sizeof(value),"%.*f",decimals,(double)setting);
+        if (d==&moto_parameter_table[MP_AXIS])
+            (void)snprintf(value,sizeof(value),"%s",setting!=0.0f?"Pitch / Common":"Roll / Diff");
+        else
+            (void)snprintf(value,sizeof(value),"%.*f",decimals,(double)setting);
         show_columns(y,text,color,value,editing==node?RGB565_RED:RGB565_GREEN);
     }
 }
@@ -216,7 +225,7 @@ static void draw(uint32 now,uint8 redraw)
     {
     case PAGE_ROOT:
         show_columns(156,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
-        (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis?s.pitch:s.roll),(double)moto_parameter[MP_ZERO]);
+        (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis?s.pitch:s.roll),(double)moto_parameter[moto_active_zero_id()]);
         show_columns(172,axis?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
         show_columns(188,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
@@ -326,10 +335,8 @@ static void run_action(uint8 id,uint32 now)
         break;
     }
     case ACT_ZERO:
-        zero_axis=(uint8)moto_parameter[MP_AXIS];
         zero_pending=1;
         zero_count=0;
-        zero_sum=0;
         zero_ms=now-20u;
         notice=0;
         break;
@@ -370,29 +377,50 @@ static void capture_zero(uint32 now)
     zero_ms=now;
     moto_status_t s;
     moto_status_snapshot(&s);
-    const float angle=zero_axis?s.pitch:s.roll;
-    const float rate=zero_axis?s.pitch_rate:s.roll_rate;
-    if (!moto_stopped() || !s.ready || zero_axis!=(uint8)moto_parameter[MP_AXIS] ||
-        !isfinite(angle) || !isfinite(rate) || fabsf(rate)>3.0f)
+    const float angle[2]={s.roll,s.pitch};
+    const float rate[2]={s.roll_rate,s.pitch_rate};
+    if (!moto_stopped() || !s.ready)
     {
         zero_pending=0;
-        message("ZERO FAILED / KEEP STILL",now);
+        message("ZERO FAILED / IMU NOT READY",now);
         return;
     }
-    if (zero_count==0u) zero_min=zero_max=angle;
-    if (angle<zero_min) zero_min=angle;
-    if (angle>zero_max) zero_max=angle;
-    if (zero_max-zero_min>.35f)
+    for (unsigned i=0;i<2u;++i)
     {
-        zero_pending=0;
-        message("ZERO FAILED / CAR MOVED",now);
-        return;
+        if (!isfinite(angle[i]) || !isfinite(rate[i]) || fabsf(rate[i])>3.0f)
+        {
+            zero_pending=0;
+            message("ZERO FAILED / KEEP STILL",now);
+            return;
+        }
+        if (zero_count==0u)
+        {
+            zero_samples[i].reference=angle[i];
+            zero_samples[i].sum=zero_samples[i].minimum=zero_samples[i].maximum=0.0f;
+        }
+        const float offset=moto_angle_delta_deg(angle[i],zero_samples[i].reference);
+        if (offset<zero_samples[i].minimum) zero_samples[i].minimum=offset;
+        if (offset>zero_samples[i].maximum) zero_samples[i].maximum=offset;
+        if (zero_samples[i].maximum-zero_samples[i].minimum>.35f)
+        {
+            zero_pending=0;
+            message("ZERO FAILED / CAR MOVED",now);
+            return;
+        }
+        zero_samples[i].sum+=offset;
     }
-    zero_sum+=angle;
     if (++zero_count==40u)
     {
         zero_pending=0;
-        message(moto_params_set(MP_ZERO,zero_sum/40.0f)?"ZERO APPLIED TO RAM":"ZERO OUT OF RANGE",now);
+        const float roll=moto_angle_delta_deg(zero_samples[0].reference+zero_samples[0].sum/40.0f,0.0f);
+        const float pitch=moto_angle_delta_deg(zero_samples[1].reference+zero_samples[1].sum/40.0f,0.0f);
+        if (fabsf(roll)<=180.0f && fabsf(pitch)<=180.0f)
+        {
+            (void)moto_params_set(MP_ROLL_ZERO,roll);
+            (void)moto_params_set(MP_PITCH_ZERO,pitch);
+            message("BOTH ZEROS APPLIED TO RAM",now);
+        }
+        else message("ZERO OUT OF RANGE",now);
     }
 }
 

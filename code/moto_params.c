@@ -5,8 +5,8 @@
 #include <string.h>
 
 const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
-    {"bal_axis",        "Axis 0R/1P",     "Zero",  MOTO_BALANCE_USE_PITCH, 0, 1, 1, 1},
-    {"bal_zero",        "Zero deg",       "Zero",  MOTO_BALANCE_ZERO_DEG, -20, 20, .1f, 0},
+    {"bal_axis",        "Balance axis",     "Zero",  MOTO_BALANCE_USE_PITCH, 0, 1, 1, 1},
+    {"bal_roll_zero",   "Roll Zero",      "Zero",  MOTO_BALANCE_ZERO_DEG, -180, 180, .1f, 0},
     {"r_angle_kp",      "Angle KP",       "Angle", MOTO_ANGLE_KP, 0, 150, .5f, 0},
     {"r_angle_kd",      "Angle KD",       "Angle", MOTO_ANGLE_KD, 0, 200, 1, 0},
     {"r_angle_ki",      "Angle KI",       "Angle", MOTO_ANGLE_KI, 0, 10, .01f, 0},
@@ -16,6 +16,7 @@ const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
     {"r_rate_ki",       "Rate KI",        "Rate",  MOTO_RATE_KI, 0, 20, .01f, 0},
     {"r_rate_kd",       "Rate KD",        "Rate",  MOTO_RATE_KD, 0, 100, .1f, 0},
     {"r_pwm_limit",     "PWM limit",      "Rate",  MOTO_RATE_PWM_LIMIT, 0, MOTO_PWM_MAX, 100, 1},
+    {"bal_pitch_zero",  "Pitch Zero",     "Zero",  0.0f, -180, 180, .1f, 0},
 };
 float moto_parameter[MP_COUNT];
 static float stored[MP_COUNT];
@@ -23,7 +24,9 @@ static uint8 has_saved;
 static uint32 parameter_revision;
 
 #define RECORD_MAGIC 0x4d323642u
-#define RECORD_VERSION 1u
+#define RECORD_VERSION 2u
+#define LEGACY_RECORD_VERSION 1u
+#define LEGACY_PARAM_COUNT 11u
 #define PAGE_A 7u
 #define PAGE_B 8u
 #define RECORD_WORDS (MP_COUNT+4u)
@@ -35,10 +38,10 @@ static uint8 valid(unsigned id, float v)
     return (uint8)(v>=d->minimum && v<=d->maximum && (!d->integer || v==floorf(v)));
 }
 
-static uint32 checksum(const uint32 *words)
+static uint32 checksum(const uint32 *words,unsigned count)
 {
     uint32 crc=0xffffffffu;
-    for (unsigned k=0; k<RECORD_WORDS-1u; ++k)
+    for (unsigned k=0; k<count-1u; ++k)
     {
         crc ^= words[k];
         for (unsigned j=0; j<32u; ++j) crc=(crc>>1)^((crc&1u)?0xedb88320u:0u);
@@ -57,9 +60,10 @@ static uint8 read_record(unsigned page,uint32 *words)
 {
     if (!flash_check(0,page)) return 0;
     read_words(page,words);
-    if (words[0]!=RECORD_MAGIC || words[1]!=RECORD_VERSION ||
-        words[RECORD_WORDS-1u]!=checksum(words)) return 0;
-    for (unsigned i=0;i<MP_COUNT;++i)
+    if (words[0]!=RECORD_MAGIC || (words[1]!=RECORD_VERSION && words[1]!=LEGACY_RECORD_VERSION)) return 0;
+    const unsigned params=words[1]==LEGACY_RECORD_VERSION ? LEGACY_PARAM_COUNT : MP_COUNT;
+    if (words[params+3u]!=checksum(words,params+4u)) return 0;
+    for (unsigned i=0;i<params;++i)
     {
         float value;
         memcpy(&value,&words[i+3u],sizeof(value));
@@ -103,7 +107,18 @@ uint8 moto_params_load(void)
 {
     uint32 words[RECORD_WORDS];
     if (!latest(words)) return 0;
-    memcpy(stored,words+3,sizeof(stored));
+    if (words[1]==LEGACY_RECORD_VERSION)
+    {
+        memcpy(stored,words+3,LEGACY_PARAM_COUNT*sizeof(stored[0]));
+        const float legacy_zero=stored[MP_ROLL_ZERO];
+        stored[MP_PITCH_ZERO]=moto_parameter_table[MP_PITCH_ZERO].initial;
+        if (stored[MP_AXIS]!=0.0f)
+        {
+            stored[MP_PITCH_ZERO]=legacy_zero;
+            stored[MP_ROLL_ZERO]=moto_parameter_table[MP_ROLL_ZERO].initial;
+        }
+    }
+    else memcpy(stored,words+3,sizeof(stored));
     memcpy(moto_parameter,stored,sizeof(stored));
     ++parameter_revision;
     has_saved=1;
@@ -119,7 +134,7 @@ uint8 moto_params_save(void)
     words[1]=RECORD_VERSION;
     words[2]=current ? words[2]+1u : 1u;
     memcpy(words+3,moto_parameter,sizeof(moto_parameter));
-    words[RECORD_WORDS-1u]=checksum(words);
+    words[RECORD_WORDS-1u]=checksum(words,RECORD_WORDS);
     flash_write_page(0,target,words,RECORD_WORDS);
     if (!read_record(target,check) || memcmp(words,check,sizeof(words))) return 0;
     memcpy(stored,moto_parameter,sizeof(stored));

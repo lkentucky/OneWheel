@@ -1,6 +1,15 @@
 #ifndef MOTO_BALANCE_PID_H
 #define MOTO_BALANCE_PID_H
 
+/* Return the signed difference between two angles in [-180, 180]. */
+static inline float moto_angle_delta_deg(float angle,float reference)
+{
+    const float delta=angle-reference;
+    if (delta>180.0f) return delta-360.0f;
+    if (delta< -180.0f) return delta+360.0f;
+    return delta;
+}
+
 void moto_pid_reset(void);
 /* Call every 2 ms with a body angle in degrees and its rate in deg/s. */
 float moto_pid_balance_2ms(float angle_deg, float rate_dps);

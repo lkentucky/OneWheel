@@ -102,8 +102,12 @@ static void execute(char *line,uint32 now)
              (count==4u && !strcmp(field[0],"set")))
     {
         unsigned i;
-        for (i=0;i<MP_COUNT;++i)
-            if (!strcmp(field[2],moto_parameter_table[i].name)) break;
+        if (!strcmp(field[2],"bal_zero")) i=moto_active_zero_id();
+        else
+        {
+            for (i=0;i<MP_COUNT;++i)
+                if (!strcmp(field[2],moto_parameter_table[i].name)) break;
+        }
         if (i==MP_COUNT) { reply(seq,"err","UNKNOWN_PARAM,Unknown name"); return; }
         if (count==3u)
         {

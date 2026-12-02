@@ -115,8 +115,8 @@ void moto_keys_tick_5ms(void)
 
 void moto_encoder_tick_25ms(void)
 {
-    encoder_left = encoder_get_count(MOTO_LEFT_ENC);
-    encoder_right = encoder_get_count(MOTO_RIGHT_ENC);
+    encoder_left = MOTO_LEFT_ENC_SIGN * (int)encoder_get_count(MOTO_LEFT_ENC);
+    encoder_right = MOTO_RIGHT_ENC_SIGN * (int)encoder_get_count(MOTO_RIGHT_ENC);
     encoder_clear_count(MOTO_LEFT_ENC);
     encoder_clear_count(MOTO_RIGHT_ENC);
 
@@ -124,9 +124,10 @@ void moto_encoder_tick_25ms(void)
 
 void moto_control_tick_2ms(void)
 {
-    const float angle = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch : att.roll;
-    const float rate = (moto_parameter[MP_AXIS]!=0.0f) ? att.pitch_rate : att.roll_rate;
-    const float tilt = fabsf(angle - moto_parameter[MP_ZERO]);
+    const uint8 use_pitch=(moto_parameter[MP_AXIS]!=0.0f);
+    const float angle=use_pitch ? att.pitch : att.roll;
+    const float rate=use_pitch ? att.pitch_rate : att.roll_rate;
+    const float tilt=fabsf(moto_angle_delta_deg(angle,moto_parameter[moto_active_zero_id()]));
     const uint8 key_stop=(uint8)(output_active() && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
     if (key_stop) physical_stop=1;
     if (stop_requested || key_stop)
@@ -169,15 +170,18 @@ void moto_control_tick_2ms(void)
         stop_control(MOTO_TILT);
         return;
     }
-    /* Zero forward command: both channels get the HITSZ corrective term. */
     const float duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(rate) : moto_pid_balance_2ms(angle, rate);
     if (!isfinite(duty))
     {
         stop_control(MOTO_IMU_WAIT);
         return;
     }
-    drive_channel(MOTO_LEFT_PWM, MOTO_LEFT_DIR, &left_output, duty);
-    drive_channel(MOTO_RIGHT_PWM, MOTO_RIGHT_DIR, &right_output, duty);
+    /* PID uses target minus measured. On Roll, left tilt increases Roll,
+     * and positive left / negative right moves the vehicle left. */
+    const float common=use_pitch ? duty : 0.0f;
+    const float differential=use_pitch ? 0.0f : -duty;
+    drive_channel(MOTO_LEFT_PWM, MOTO_LEFT_DIR, &left_output, common+differential);
+    drive_channel(MOTO_RIGHT_PWM, MOTO_RIGHT_DIR, &right_output, common-differential);
 }
 
 void moto_status_snapshot(moto_status_t *out)

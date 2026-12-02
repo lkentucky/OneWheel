@@ -15,6 +15,9 @@
 #define MOTO_RIGHT_ENC       TIM6_ENCODER /* P14 */
 #define MOTO_RIGHT_ENC_A     TIM6_ENCODER_CH1_P20_3 /* P14.4 */
 #define MOTO_RIGHT_ENC_B     TIM6_ENCODER_CH2_P20_0 /* P14.3 */
+/* Each motor's positive PWM uses positive encoder feedback. */
+#define MOTO_LEFT_ENC_SIGN   (-1)
+#define MOTO_RIGHT_ENC_SIGN  (+1)
 
 #define MOTO_KEY_PAGE_PIN    P20_6        /* S3/K1 */
 #define MOTO_KEY_START_PIN   P20_7        /* S4/K2 */
