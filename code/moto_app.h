@@ -7,8 +7,9 @@
 typedef struct {
     float roll, pitch, yaw, roll_rate, pitch_rate, target_rate;
     int encoder_left, encoder_right;
+    int speed_left, speed_right;
     uint16 pwm_left, pwm_right;
-    uint8 dir_left, dir_right, active, ready, motor_test;
+    uint8 dir_left, dir_right, active, ready, motor_test, rate_test, imu_bits, att_bits;
     const char *state, *imu_state, *imu_fault;
 } moto_status_t;
 

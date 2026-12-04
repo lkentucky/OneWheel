@@ -17,6 +17,8 @@ const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
     {"r_rate_kd",       "Rate KD",        "Rate",  MOTO_RATE_KD, 0, 100, .1f, 0},
     {"r_pwm_limit",     "PWM limit",      "Rate",  MOTO_RATE_PWM_LIMIT, 0, MOTO_PWM_MAX, 100, 1},
     {"bal_pitch_zero",  "Pitch Zero",     "Zero",  0.0f, -180, 180, .1f, 0},
+    {"y_rate_k",        "Yaw Rate K",     "Angle", MOTO_YAW_RATE_K, -0.5f, 0.5f, .01f, 0},
+    {"y_ang_k",         "Yaw Ang K",      "Angle", MOTO_YAW_ANG_K, -0.5f, 0.5f, .01f, 0},
 };
 float moto_parameter[MP_COUNT];
 static float stored[MP_COUNT];
@@ -24,9 +26,11 @@ static uint8 has_saved;
 static uint32 parameter_revision;
 
 #define RECORD_MAGIC 0x4d323642u
-#define RECORD_VERSION 2u
-#define LEGACY_RECORD_VERSION 1u
-#define LEGACY_PARAM_COUNT 11u
+#define RECORD_VERSION 3u
+#define LEGACY_V2_VERSION 2u
+#define LEGACY_V2_PARAM_COUNT 12u
+#define LEGACY_V1_VERSION 1u
+#define LEGACY_V1_PARAM_COUNT 11u
 #define PAGE_A 7u
 #define PAGE_B 8u
 #define RECORD_WORDS (MP_COUNT+4u)
@@ -60,8 +64,12 @@ static uint8 read_record(unsigned page,uint32 *words)
 {
     if (!flash_check(0,page)) return 0;
     read_words(page,words);
-    if (words[0]!=RECORD_MAGIC || (words[1]!=RECORD_VERSION && words[1]!=LEGACY_RECORD_VERSION)) return 0;
-    const unsigned params=words[1]==LEGACY_RECORD_VERSION ? LEGACY_PARAM_COUNT : MP_COUNT;
+    if (words[0]!=RECORD_MAGIC) return 0;
+    unsigned params;
+    if (words[1]==RECORD_VERSION) params=MP_COUNT;
+    else if (words[1]==LEGACY_V2_VERSION) params=LEGACY_V2_PARAM_COUNT;
+    else if (words[1]==LEGACY_V1_VERSION) params=LEGACY_V1_PARAM_COUNT;
+    else return 0;
     if (words[params+3u]!=checksum(words,params+4u)) return 0;
     for (unsigned i=0;i<params;++i)
     {
@@ -107,9 +115,10 @@ uint8 moto_params_load(void)
 {
     uint32 words[RECORD_WORDS];
     if (!latest(words)) return 0;
-    if (words[1]==LEGACY_RECORD_VERSION)
+    for (unsigned i=0;i<MP_COUNT;++i) stored[i]=moto_parameter_table[i].initial;
+    if (words[1]==LEGACY_V1_VERSION)
     {
-        memcpy(stored,words+3,LEGACY_PARAM_COUNT*sizeof(stored[0]));
+        memcpy(stored,words+3,LEGACY_V1_PARAM_COUNT*sizeof(stored[0]));
         const float legacy_zero=stored[MP_ROLL_ZERO];
         stored[MP_PITCH_ZERO]=moto_parameter_table[MP_PITCH_ZERO].initial;
         if (stored[MP_AXIS]!=0.0f)
@@ -118,6 +127,8 @@ uint8 moto_params_load(void)
             stored[MP_ROLL_ZERO]=moto_parameter_table[MP_ROLL_ZERO].initial;
         }
     }
+    else if (words[1]==LEGACY_V2_VERSION)
+        memcpy(stored,words+3,LEGACY_V2_PARAM_COUNT*sizeof(stored[0]));
     else memcpy(stored,words+3,sizeof(stored));
     memcpy(moto_parameter,stored,sizeof(stored));
     ++parameter_revision;

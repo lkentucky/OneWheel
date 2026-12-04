@@ -55,3 +55,5 @@ P5 是外接有刷驱动的**信号口**。PWM 保持原项目的 500 Hz，限�
 ## 编译
 
 使用 AURIX Development Studio 1.10.10 的 Debug 配置，ADS 工程名为 `OneWheelUpright`。[moto_board.h](code/moto_board.h) 定义固件默认参数，[PID.c](code/PID.c) 实现控制器。有效的 Flash 参数记录会在上电时覆盖默认值。
+
+VS Code 中的 CMake 配置只提供 C/C++ IntelliSense 所需的源文件和头文件路径，不用于生成 TC264 固件。固件仍需使用 ADS 中的 TASKING 工具链编译。

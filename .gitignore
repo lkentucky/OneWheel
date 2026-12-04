@@ -9,6 +9,9 @@
 !.gitignore
 !/.project
 !/.cproject
+!/CMakeLists.txt
+!/.vscode/
+!/.vscode/settings.json
 !/*.lsl
 !/libraries/zf_device/zf_device_config.a
 !/.settings/com.infineon.aurix.buildsystem.prefs

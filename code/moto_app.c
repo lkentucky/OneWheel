@@ -12,6 +12,7 @@
 
 enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_RATE_TEST, MOTO_MOTOR_TEST, MOTO_TILT, MOTO_IMU_WAIT };
 static int motor_test_left, motor_test_right;
+static float yaw_zero;
 static volatile uint8 state, start_requested, stop_requested, physical_stop;
 
 static uint8 output_active(void)
@@ -20,7 +21,7 @@ static uint8 output_active(void)
 }
 enum { IMU_START_FAILED, IMU_CALIBRATING, IMU_WARMING, IMU_READY, IMU_FAILED };
 static volatile uint8 imu_phase;
-static int encoder_left, encoder_right;
+static volatile int encoder_left, encoder_right;
 
 typedef struct {
     uint8 dir;
@@ -149,6 +150,7 @@ void moto_control_tick_2ms(void)
             else
             {
                 moto_pid_reset();
+                yaw_zero = att.yaw;
                 state=requested;
             }
         }
@@ -170,7 +172,10 @@ void moto_control_tick_2ms(void)
         stop_control(MOTO_TILT);
         return;
     }
-    const float duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(rate) : moto_pid_balance_2ms(angle, rate);
+    const float yaw_err = use_pitch ? 0.0f : (att.yaw - yaw_zero);
+    const float yaw_rate = use_pitch ? 0.0f : att.yaw_rate;
+    const float duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(rate)
+                                             : moto_pid_balance_2ms(angle, rate, yaw_err, yaw_rate);
     if (!isfinite(duty))
     {
         stop_control(MOTO_IMU_WAIT);
@@ -191,11 +196,16 @@ void moto_status_snapshot(moto_status_t *out)
     out->roll_rate=att.roll_rate; out->pitch_rate=att.pitch_rate;
     out->target_rate=moto_pid_target_rate();
     out->encoder_left=encoder_left; out->encoder_right=encoder_right;
+    out->speed_left=encoder_left*40; out->speed_right=encoder_right*40;
     out->pwm_left=left_output.duty; out->pwm_right=right_output.duty;
     out->dir_left=left_output.dir; out->dir_right=right_output.dir;
     out->active=output_active();
     out->motor_test=(uint8)(state==MOTO_MOTOR_TEST);
+    out->rate_test=(uint8)(state==MOTO_RATE_TEST);
     out->ready=(uint8)(imu_phase==IMU_READY);
+    out->imu_bits=(uint8)((imu_phase!=IMU_START_FAILED ? 1u : 0u) |
+        (imu_calib_state()==IMU_CALIB_OK ? 2u : 0u) | (!imu_link_lost() ? 4u : 0u));
+    out->att_bits=(uint8)((attitude_converged() ? 1u : 0u) | (attitude_diverged() ? 2u : 0u));
     out->state=out->motor_test ? "PWM TEST" : state==MOTO_RATE_TEST ? "RATE TEST" :
                out->active ? "RUNNING" : state==MOTO_TILT ? "TILT STOP" : "STOPPED";
     out->imu_state=imu_phase==IMU_READY ? "READY" : imu_phase==IMU_WARMING ? "WARMUP" :
@@ -288,6 +298,10 @@ void moto_app_init(void)
     left_output.pwm_off = right_output.pwm_off = 1;
     gate_init();
     moto_params_init();
+    ips200_full(RGB565_BLACK);
+    ips200_set_color(RGB565_YELLOW, RGB565_BLACK);
+    ips200_show_string(0, 0, "WiFi SPI INIT...");
+    (void)moto_wifi_connect();
     moto_menu_init();
     (void)moto_recalibrate_imu();
 }

@@ -11,8 +11,9 @@ static inline float moto_angle_delta_deg(float angle,float reference)
 }
 
 void moto_pid_reset(void);
-/* Call every 2 ms with a body angle in degrees and its rate in deg/s. */
-float moto_pid_balance_2ms(float angle_deg, float rate_dps);
+/* Call every 2 ms with a body angle in degrees, its rate in deg/s, and
+ * optional yaw outer-loop error (deg) and rate (deg/s) for Roll mode. */
+float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, float yaw_rate_dps);
 
 float moto_pid_rate_test_2ms(float rate_dps);
 float moto_pid_target_rate(void);

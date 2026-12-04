@@ -37,4 +37,15 @@
 		<nature>com.infineon.aurix.buildsystem.aurixnature</nature>
 		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
 	</natures>
+	<filteredResources>
+		<filter>
+			<id>1788624000001</id>
+			<name></name>
+			<type>30</type>
+			<matcher>
+				<id>org.eclipse.core.resources.regexFilterMatcher</id>
+				<arguments>Seekfree_CYT2BL3_Double_Foc_Project|tools|docs|tests|validation|\.ads|\.metadata|\.venv</arguments>
+			</matcher>
+		</filter>
+	</filteredResources>
 </projectDescription>

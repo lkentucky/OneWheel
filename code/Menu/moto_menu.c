@@ -130,6 +130,8 @@ void moto_menu_init(void)
     Menu_Item *pid=folder(root,"PID",PAGE_PID);
     for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(pid,i);
     for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(pid,i);
+    item_param(pid,MP_YAW_RATE_K);
+    item_param(pid,MP_YAW_ANG_K);
     action(pid,"Start Rate Test",ACT_RATE);
     action(pid,"Start Balance Test",ACT_BALANCE);
     item_param(pid,MP_AXIS);
@@ -224,17 +226,19 @@ static void draw(uint32 now,uint8 redraw)
     switch (page->page)
     {
     case PAGE_ROOT:
-        show_columns(156,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
+        show_columns(149,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
         (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis?s.pitch:s.roll),(double)moto_parameter[moto_active_zero_id()]);
-        show_columns(172,axis?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(165,axis?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
-        show_columns(188,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(181,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"L %u / R %u",(unsigned)s.pwm_left,(unsigned)s.pwm_right);
-        show_columns(204,"PWM",RGB565_WHITE,line,RGB565_CYAN);
-        show_columns(220,"IMU",RGB565_WHITE,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
-        show_columns(236,"WiFi",RGB565_WHITE,moto_wifi_connected()?"UDP CONFIGURED":"OFF",
+        show_columns(197,"PWM",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+d / %+d",s.speed_left,s.speed_right);
+        show_columns(213,"SPD L/R p/s",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(229,"IMU",RGB565_WHITE,s.imu_state,s.ready?RGB565_GREEN:RGB565_YELLOW);
+        show_columns(245,"WiFi",RGB565_WHITE,moto_wifi_connected()?"UDP CONFIGURED":"OFF",
                      moto_wifi_connected()?RGB565_GREEN:RGB565_GRAY);
-        show_line(252,s.imu_fault,RGB565_RED);
+        show_line(261,s.imu_fault,RGB565_RED);
         break;
     case PAGE_PID:
         (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
@@ -261,8 +265,12 @@ static void draw(uint32 now,uint8 redraw)
         show_columns(152,"Right PWM/DIR",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"%+d / %+d",s.encoder_left,s.encoder_right);
         show_columns(172,"ENC L / R",RGB565_WHITE,line,RGB565_CYAN);
-        show_line(192,"Counts per 25 ms",RGB565_GRAY);
-        show_columns(212,"Motor",RGB565_WHITE,s.state,s.motor_test?RGB565_GREEN:RGB565_GRAY);
+        (void)snprintf(line,sizeof(line),"%+d / %+d",s.speed_left,s.speed_right);
+        show_columns(192,"SPD L / R",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+d p/s",(s.speed_left+s.speed_right)/2);
+        show_columns(212,"AVG Speed",RGB565_WHITE,line,RGB565_CYAN);
+        show_line(232,"ENC /25ms, SPD p/s",RGB565_GRAY);
+        show_columns(252,"Motor",RGB565_WHITE,s.state,s.motor_test?RGB565_GREEN:RGB565_GRAY);
         break;
     case PAGE_GATE:
         show_line(20,"LEVEL   RAW      FILTERED",RGB565_CYAN);

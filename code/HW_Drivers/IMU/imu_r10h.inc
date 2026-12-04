@@ -1,18 +1,22 @@
 /* CPU0-only r10h acquisition. Included by imu.c, never compiled alone. */
 static imu_data_t r10h_raw_body;
 static uint8 r10h_sample_valid, r10h_identity_ticks;
+static uint8 r10h_sat_gyro_ticks, r10h_sat_acc_ticks;
+#define R10H_SAT_GYRO_LATCH_TICKS  (5u)
+#define R10H_SAT_ACC_LATCH_TICKS   (50u)
 static int16 r10h_signed16(const uint8 *p)
 { return (int16)((uint16)p[0] | ((uint16)p[1] << 8)); }
 
 static uint8 r10h_read_body(void)
 {
-    /* Register order is sensor X/Y/Z. The body mapping is Z/X/Y. */
+    /* Register order is sensor X/Y/Z. The body mapping is Y/X/Z. */
     static const char saturated_axis[6][21] = {
-        "IMU SATURATED GYRO Z", "IMU SATURATED GYRO X", "IMU SATURATED GYRO Y",
-        "IMU SATURATED ACC Z", "IMU SATURATED ACC X", "IMU SATURATED ACC Y"
+        "IMU SATURATED GYRO Y", "IMU SATURATED GYRO X", "IMU SATURATED GYRO Z",
+        "IMU SATURATED ACC Y", "IMU SATURATED ACC X", "IMU SATURATED ACC Z"
     };
-    uint8 bytes[12], j, all_ff=1, acc_zero=1;
+    uint8 bytes[12], j, all_ff=1, acc_zero=1, sat_gyro=0, sat_acc=0;
     const char *reason = "IMU INVALID SAMPLE";
+    const char *sat_gyro_reason = 0, *sat_acc_reason = 0;
     int16 v[6];
     r10h_sample_valid=0;
     if (link_lost) return 0;
@@ -26,19 +30,39 @@ static uint8 r10h_read_body(void)
     if (all_ff) { reason="IMU DATA ALL FF"; goto invalid_sample; }
     if (acc_zero) { reason="IMU ACC ALL ZERO"; goto invalid_sample; }
     for (j=0; j<6u; ++j) v[j]=r10h_signed16(bytes+2u*j);
-    for (j=0; j<6u; ++j)
+    for (j=0; j<3u; ++j)
     {
         if (v[j]>=32760 || v[j]<=-32760)
         {
-            uint8 axis;
-            if (!link_lost)
-            {
-                for (axis=0; axis<6u; ++axis) s_saturation_raw[axis]=v[axis];
-                s_saturation_valid=1;
-            }
-            reason=saturated_axis[j];
-            goto invalid_sample;
+            sat_gyro = 1;
+            if (!sat_gyro_reason) sat_gyro_reason = saturated_axis[j];
         }
+    }
+    for (j=3u; j<6u; ++j)
+    {
+        if (v[j]>=32760 || v[j]<=-32760)
+        {
+            sat_acc = 1;
+            if (!sat_acc_reason) sat_acc_reason = saturated_axis[j];
+        }
+    }
+    if (sat_gyro) { if (r10h_sat_gyro_ticks < 255u) ++r10h_sat_gyro_ticks; }
+    else r10h_sat_gyro_ticks = 0;
+    if (sat_acc) { if (r10h_sat_acc_ticks < 255u) ++r10h_sat_acc_ticks; }
+    else r10h_sat_acc_ticks = 0;
+    /* Brief mechanical shocks on the accelerometer are already gated out by the
+     * AHRS (> 3g). Only latch permanent saturation when a rail stays pinned. */
+    if (r10h_sat_gyro_ticks >= R10H_SAT_GYRO_LATCH_TICKS ||
+        r10h_sat_acc_ticks >= R10H_SAT_ACC_LATCH_TICKS)
+    {
+        uint8 axis;
+        if (!link_lost)
+        {
+            for (axis=0; axis<6u; ++axis) s_saturation_raw[axis]=v[axis];
+            s_saturation_valid=1;
+        }
+        reason = (r10h_sat_gyro_ticks >= R10H_SAT_GYRO_LATCH_TICKS) ? sat_gyro_reason : sat_acc_reason;
+        goto invalid_sample;
     }
     if (++r10h_identity_ticks>=100u)
     {

@@ -74,9 +74,11 @@ uint8 imu_get_saturation_raw(int16 out[6])
 static void imu_sensor_to_body(float sx, float sy, float sz,
                                float *bx, float *by, float *bz)
 {
-    *bx = (float)s_forward_dir * sy;       // 车体 X：左右倾，对应 Roll
-    *by = (float)s_forward_dir * sz;       // 车体 Y：前后倾，对应 Pitch
-    *bz = sx;       // 车体 Z：航向，对应 Yaw
+    /* 平放安装（传感器 +Z 朝上），相对旧版竖装绕车体 X 轴旋转 +90°：
+     * 保持 Roll 轴与方向不变，直立时重力落在 +bz（Roll/Pitch ≈ 0°）。 */
+    *bx =  (float)s_forward_dir * sy;      // 车体 X：左右倾，对应 Roll
+    *by = -(float)s_forward_dir * sx;      // 车体 Y：前后倾，对应 Pitch
+    *bz =  sz;                             // 车体 Z：航向，对应 Yaw
 }
 
 #if (IMU660RB_USE_SOFT_IIC == 0)
@@ -116,14 +118,15 @@ static uint8 imu_read_reg(uint8 reg)
 static uint8 imu_tune_sensor(void)
 {
     /* Keep the full vendor initialization (BDU, auto-increment, filters).
-     * Match the accepted reference: both ODRs 1667 Hz, +/-8g, +/-2000 dps. */
-    imu_write_reg(IMU660RB_CTRL1_XL, 0x8Cu);
+     * Both ODRs 1667 Hz; accelerometer +/-16g with hardware LPF2 (0x86) to avoid
+     * transient handling/impact clipping, gyroscope +/-2000 dps (0x8C). */
+    imu_write_reg(IMU660RB_CTRL1_XL, 0x86u);
     imu_write_reg(IMU660RB_CTRL2_G, 0x8Cu);
-    imu660rb_transition_factor[0] = 4098.0f;
+    imu660rb_transition_factor[0] = 2049.0f;
     imu660rb_transition_factor[1] = 14.3f;
     system_delay_ms(5);
     return (uint8)(imu_read_reg(IMU660RB_WHO_AM_I) != 0x6Bu ||
-        imu_read_reg(IMU660RB_CTRL1_XL) != 0x8Cu ||
+        imu_read_reg(IMU660RB_CTRL1_XL) != 0x86u ||
         imu_read_reg(IMU660RB_CTRL2_G) != 0x8Cu ||
         (imu_read_reg(IMU660RB_CTRL3_C) & 0x44u) != 0x44u);
 }
@@ -173,6 +176,7 @@ uint8 imu_init(void)
     s_imu_fault = "IMU LINK LOST";
     s_saturation_valid = 0;
     r10h_sample_valid = r10h_identity_ticks = 0;
+    r10h_sat_gyro_ticks = r10h_sat_acc_ticks = 0;
     calib_state = IMU_CALIB_NONE;
     s_cal.busy = 0;
     yaw_angle     = 0.0f;

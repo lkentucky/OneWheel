@@ -30,8 +30,7 @@
 #define MOTO_GATE_PLUS_ADC   ADC0_CH2_A2  /* P7.4 -> IN3 */
 #define MOTO_GATE_MINUS_ADC  ADC0_CH3_A3  /* P7.6 -> IN4 */
 
-/* Previous OneWheel effective IMU direction and the HITSZ balance seed.
- * The balance axis is expressed in the previous OneWheel body frame. */
+/* Flat-mounted IMU660RB (+Z up) yaw direction and HITSZ balance seed. */
 #define MOTO_IMU_FORWARD_DIR (-1)
 #define MOTO_BALANCE_USE_PITCH 0
 #define MOTO_BALANCE_ZERO_DEG 0.8f
@@ -45,6 +44,9 @@
 #define MOTO_RATE_KI          1.58f
 #define MOTO_RATE_KD          0.0f
 #define MOTO_RATE_PWM_LIMIT   6000.0f
+#define MOTO_YAW_RATE_K       0.0f
+#define MOTO_YAW_ANG_K        0.0f
+#define MOTO_YAW_LEAN_LIMIT   8.0f
 
 #define MOTO_START_TILT_DEG  12.0f
 #define MOTO_STOP_TILT_DEG   35.0f

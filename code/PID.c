@@ -5,7 +5,7 @@
 #include <math.h>
 #include <stdint.h>
 
-static float angle_integral, target_rate;
+static float angle_integral, target_rate, yaw_rate_filt;
 static float last_rate_error, prev_rate_error, rate_duty;
 static uint8_t angle_divider;
 
@@ -18,7 +18,7 @@ static float clamp_symmetric(float value, float limit)
 
 void moto_pid_reset(void)
 {
-    angle_integral = target_rate = 0.0f;
+    angle_integral = target_rate = yaw_rate_filt = 0.0f;
     last_rate_error = prev_rate_error = rate_duty = 0.0f;
     angle_divider = 0;
 }
@@ -35,11 +35,20 @@ static float rate_pid(float requested_rate,float rate_dps)
     return rate_duty;
 }
 
-float moto_pid_balance_2ms(float angle_deg, float rate_dps)
+float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, float yaw_rate_dps)
 {
     if (angle_divider == 0u)
     {
-        const float error = moto_angle_delta_deg(moto_parameter[moto_active_zero_id()],angle_deg);
+        /* Clockwise pivot around front wheel decreases Yaw; positive gains lean
+         * the target Roll angle opposite to yaw velocity/drift to brake and return. */
+        yaw_rate_filt += 0.25f * (yaw_rate_dps - yaw_rate_filt);
+        const float yaw_offset = clamp_symmetric(
+            moto_parameter[MP_YAW_RATE_K] * yaw_rate_filt +
+            moto_parameter[MP_YAW_ANG_K] * yaw_err_deg,
+            MOTO_YAW_LEAN_LIMIT);
+        const float target_angle = moto_angle_delta_deg(
+            moto_parameter[moto_active_zero_id()] + yaw_offset, 0.0f);
+        const float error = moto_angle_delta_deg(target_angle, angle_deg);
         const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
         angle_integral = clamp_symmetric(angle_integral + error, MOTO_ANGLE_I_LIMIT);
         target_rate = moto_parameter[MP_ANGLE_KP] * inner + moto_parameter[MP_ANGLE_KP_OUTER] * (error-inner) +
