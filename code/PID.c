@@ -39,12 +39,13 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, f
 {
     if (angle_divider == 0u)
     {
-        /* Clockwise pivot around front wheel decreases Yaw; positive gains lean
-         * the target Roll angle opposite to yaw velocity/drift to brake and return. */
+        /* Positive differential output (left > 0, right < 0) increases Yaw on
+         * this vehicle, so positive Yaw gains lean target Roll negative when
+         * yaw_rate / yaw_err > 0 to brake and return to yaw_zero. */
         yaw_rate_filt += 0.25f * (yaw_rate_dps - yaw_rate_filt);
         const float yaw_offset = clamp_symmetric(
-            moto_parameter[MP_YAW_RATE_K] * yaw_rate_filt +
-            moto_parameter[MP_YAW_ANG_K] * yaw_err_deg,
+            -(moto_parameter[MP_YAW_RATE_K] * yaw_rate_filt +
+              moto_parameter[MP_YAW_ANG_K] * yaw_err_deg),
             MOTO_YAW_LEAN_LIMIT);
         const float target_angle = moto_angle_delta_deg(
             moto_parameter[moto_active_zero_id()] + yaw_offset, 0.0f);

@@ -26,7 +26,9 @@ static uint8 has_saved;
 static uint32 parameter_revision;
 
 #define RECORD_MAGIC 0x4d323642u
-#define RECORD_VERSION 3u
+#define RECORD_VERSION 4u
+#define LEGACY_V3_VERSION 3u
+#define LEGACY_V3_PARAM_COUNT 14u
 #define LEGACY_V2_VERSION 2u
 #define LEGACY_V2_PARAM_COUNT 12u
 #define LEGACY_V1_VERSION 1u
@@ -67,6 +69,7 @@ static uint8 read_record(unsigned page,uint32 *words)
     if (words[0]!=RECORD_MAGIC) return 0;
     unsigned params;
     if (words[1]==RECORD_VERSION) params=MP_COUNT;
+    else if (words[1]==LEGACY_V3_VERSION) params=LEGACY_V3_PARAM_COUNT;
     else if (words[1]==LEGACY_V2_VERSION) params=LEGACY_V2_PARAM_COUNT;
     else if (words[1]==LEGACY_V1_VERSION) params=LEGACY_V1_PARAM_COUNT;
     else return 0;
@@ -129,6 +132,13 @@ uint8 moto_params_load(void)
     }
     else if (words[1]==LEGACY_V2_VERSION)
         memcpy(stored,words+3,LEGACY_V2_PARAM_COUNT*sizeof(stored[0]));
+    else if (words[1]==LEGACY_V3_VERSION)
+    {
+        /* V3 used negative stabilizing Yaw gains; negate on load for V4 positive sign. */
+        memcpy(stored,words+3,LEGACY_V3_PARAM_COUNT*sizeof(stored[0]));
+        if (stored[MP_YAW_RATE_K]!=0.0f) stored[MP_YAW_RATE_K]=-stored[MP_YAW_RATE_K];
+        if (stored[MP_YAW_ANG_K]!=0.0f) stored[MP_YAW_ANG_K]=-stored[MP_YAW_ANG_K];
+    }
     else memcpy(stored,words+3,sizeof(stored));
     memcpy(moto_parameter,stored,sizeof(stored));
     ++parameter_revision;
