@@ -56,12 +56,14 @@ class ConnectionConfig:
             raise ValueError("连接方式必须为串口或 WiFi")
         if self.transport == "wifi":
             from ipaddress import IPv4Address
+            auto = str(self.wifi_host).strip().lower() in ("", "auto", "自动")
             try:
-                peer = IPv4Address(self.wifi_host)
+                if not auto:
+                    peer = IPv4Address(self.wifi_host)
                 IPv4Address(self.wifi_bind)
             except ValueError as exc:
-                raise ValueError("请输入有效的 IPv4 地址") from exc
-            if peer.is_unspecified or peer.is_multicast or str(peer) == "255.255.255.255":
+                raise ValueError("请输入有效的 IPv4 地址（车辆地址可填 auto 自动识别）") from exc
+            if not auto and (peer.is_unspecified or peer.is_multicast or str(peer) == "255.255.255.255"):
                 raise ValueError("车辆地址必须为单个 WiFi 模块的 IPv4 地址")
             if not all(isinstance(p, int) and not isinstance(p, bool) and 1024 <= p <= 65535 for p in (self.wifi_port, self.wifi_local_port)):
                 raise ValueError("WiFi 端口应为 1024–65535")

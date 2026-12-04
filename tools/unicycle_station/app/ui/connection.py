@@ -1,5 +1,9 @@
+import socket
+import threading
+import time
 from dataclasses import asdict
 from PySide6 import QtWidgets as W
+from PySide6.QtCore import QTimer
 from app.core.models import ConnectionConfig, read_document, write_document
 from app.transports.serial_transport import SerialTransport
 
@@ -14,14 +18,27 @@ class ConnectionDialog(W.QDialog):
         self.form=form
         self.mode=W.QComboBox();self.mode.addItem("串口", "serial");self.mode.addItem("WiFi · SPI 模块", "wifi")
         self.mode.setCurrentIndex(1 if config.transport == "wifi" else 0);form.addRow("连接方式",self.mode)
+        self.wifi_rows={}
         for name,label in (("wifi_host","车辆 WiFi 地址"),("wifi_port","车辆端口"),("wifi_bind","本机接收地址"),("wifi_local_port","本机接收端口")):
             if name.endswith("port"):
                 field=W.QSpinBox();field.setRange(1024,65535);field.setValue(getattr(config,name))
             else:
                 field=W.QLineEdit(getattr(config,name))
-            self.fields[name]=field;form.addRow(label,field)
+            self.fields[name]=field
+            if name=="wifi_host":
+                field.setToolTip("填 WiFi 模块 IP；留空或填 auto 则由上位机自动识别")
+                row=W.QHBoxLayout();row.setContentsMargins(0,0,0,0);row.addWidget(field)
+                self.detect=W.QPushButton("自动识别")
+                self.detect.setToolTip("监听本机接收端口 6 秒，把车辆发来的第一个数据包当作车辆地址")
+                self.detect.clicked.connect(self.detect_vehicle)
+                row.addWidget(self.detect)
+                holder=W.QWidget();holder.setLayout(row)
+                self.wifi_rows[name]=holder;form.addRow(label,holder)
+                continue
+            self.wifi_rows[name]=field;form.addRow(label,field)
         self.wifi_note=W.QLabel("电脑与车辆连接同一热点。车辆端口默认 6666，本机接收端口默认 1349。\n车辆固件中的目标 IP 应填写电脑在该热点下的 IPv4 地址；本机接收地址通常保留 0.0.0.0。")
         self.wifi_note.setWordWrap(True);form.addRow(self.wifi_note)
+        self.detect_note=W.QLabel("");self.detect_note.setWordWrap(True);form.addRow(self.detect_note)
         self.port=W.QComboBox();self.port.setEditable(True)
         self.port.addItem(config.port);self.fields["port"]=self.port
         row=W.QHBoxLayout();row.addWidget(self.port)
@@ -48,8 +65,9 @@ class ConnectionDialog(W.QDialog):
     def update_mode(self):
         wifi=self.mode.currentData()=="wifi"
         for name in ("wifi_host","wifi_port","wifi_bind","wifi_local_port"):
-            self.form.setRowVisible(self.fields[name],wifi)
+            self.form.setRowVisible(self.wifi_rows[name],wifi)
         self.form.setRowVisible(self.wifi_note,wifi)
+        self.form.setRowVisible(self.detect_note,wifi)
         self.form.setRowVisible(self.serial_port_row,not wifi)
         for name in ("baudrate","bytesize","parity","stopbits","flow_control","dtr","rts"):
             self.form.setRowVisible(self.fields[name],not wifi)
@@ -63,6 +81,58 @@ class ConnectionDialog(W.QDialog):
         if index>=0:self.port.setCurrentIndex(index)
         else:self.port.setCurrentText(current)
         self.info.setText("\n".join(lines) or "未发现串口，可手动输入 COM 端口")
+
+    def detect_vehicle(self):
+        """Listen on the local receive port and adopt the first complete frame's source."""
+        if getattr(self,"_detecting",False):
+            return
+        bind=self.fields["wifi_bind"].text().strip() or "0.0.0.0"
+        port=self.fields["wifi_local_port"].value()
+        self._detecting=True
+        self._detected=None
+        self.detect.setEnabled(False);self.detect.setText("识别中…")
+        self.detect_note.setText(f"正在监听 {bind}:{port}，最多 6 秒…（需先断开现有连接）")
+
+        def work():
+            sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+            try:
+                if hasattr(socket,"SO_EXCLUSIVEADDRUSE"):
+                    sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+                sock.bind((bind,port));sock.settimeout(.2)
+                end=time.monotonic()+6
+                while time.monotonic()<end:
+                    try:
+                        data,src=sock.recvfrom(2048)
+                    except socket.timeout:
+                        continue
+                    if data.endswith(b"\n"):
+                        self._detected=src
+                        return
+            except OSError as exc:
+                self._detected=exc
+            finally:
+                sock.close()
+                if self._detected is None:
+                    self._detected=OSError("6 秒内没有收到车辆数据")
+
+        threading.Thread(target=work,daemon=True).start()
+        timer=QTimer(self);timer.setInterval(120)
+
+        def poll():
+            if self._detected is None:
+                return
+            timer.stop()
+            self._detecting=False
+            self.detect.setEnabled(True);self.detect.setText("自动识别")
+            found=self._detected
+            if isinstance(found,OSError):
+                self.detect_note.setText(f"识别失败：{found}\n请先在主界面点「断开」释放端口，再重试。")
+                return
+            self.fields["wifi_host"].setText(found[0])
+            self.fields["wifi_port"].setValue(found[1])
+            self.detect_note.setText(f"已识别车辆：{found[0]}:{found[1]}")
+
+        timer.timeout.connect(poll);timer.start()
 
     def config(self):
         values={}

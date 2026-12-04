@@ -123,3 +123,33 @@ def test_connection_dialog_mode_roundtrip_and_visible_error(monkeypatch):
         assert dialog.config().transport=="serial"
     finally:
         dialog.close();dialog.deleteLater();app.processEvents()
+
+def test_auto_host_validation_accepts_auto_tokens():
+    for host in ("auto", "自动", ""):
+        ConnectionConfig(transport="wifi", wifi_host=host).validate()
+
+
+def test_auto_host_adopts_first_sender_then_ignores_others():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as car:
+        car.bind(("127.0.0.1", 0));car.settimeout(.2)
+        config=ConnectionConfig(transport="wifi",wifi_host="auto",wifi_port=6666,
+                                wifi_bind="127.0.0.1",wifi_local_port=local_port())
+        transport=WifiTransport(config);transport.open()
+        try:
+            addr=(config.wifi_bind,config.wifi_local_port)
+            assert transport.status()["peer"] is None
+            car.sendto(b"att:1,2,3\n",addr)
+            wait_for(lambda: transport.read()==b"att:1,2,3\n",timeout=2)
+            assert transport.status()["peer"]==f"127.0.0.1:{car.getsockname()[1]}"
+            transport.write(b"cfg:hello,1\r\n")
+            assert car.recvfrom(512)[0]==b"cfg:hello,1\r\n"
+            with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as intruder:
+                intruder.sendto(b"att:9,9,9\n",addr)
+                for _ in range(100):
+                    transport.read()
+                    if transport.dropped_datagrams:
+                        break
+                assert transport.dropped_datagrams==1
+            assert transport.read()==b""
+        finally:
+            transport.close()
