@@ -178,7 +178,7 @@ class MainWindow(W.QMainWindow):
             workbench_specs.setdefault("Lean",["roll","roll_target","lean_offset","recovery_output"])
         for group,channels in workbench_specs.items():
             widget=W.QSplitter(QtCore.Qt.Vertical);params=ParameterPage(self.engine,group);plot=TuningPlots(self.engine,group,channels,params)
-            widget.addWidget(params);widget.addWidget(plot);widget.setSizes([420,370]);bench.addTab(widget,{"Run":"速度 / 转向","Lean":"压弯"}.get(group,group));self.workbenches.append((params,plot))
+            widget.addWidget(params);widget.addWidget(plot);widget.setSizes([420,370]);bench.addTab(widget,{"Rate":"角速度内环","Angle":"角度 / Yaw 环","Zero":"零点","Run":"速度 / 转向","Lean":"压弯"}.get(group,group));self.workbenches.append((params,plot))
         self.logs=LogPage(self.engine,self.open_replay)
         self.experiments=ExperimentsPage(self.engine)
         self.diagnostics=W.QPlainTextEdit();self.diagnostics.setReadOnly(True);self.diagnostics.document().setMaximumBlockCount(600)

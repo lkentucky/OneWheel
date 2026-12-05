@@ -9,6 +9,7 @@
 #include "Menu/moto_menu.h"
 #include "Protocols/moto_wireless.h"
 #include <math.h>
+#include <stdio.h>
 
 enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_RATE_TEST, MOTO_MOTOR_TEST, MOTO_TILT, MOTO_IMU_WAIT };
 static int motor_test_left, motor_test_right;
@@ -293,22 +294,89 @@ uint8 moto_save_parameters(void)
     return ok;
 }
 
+enum { BOOT_WAIT_IMU, BOOT_HOLD, BOOT_DONE };
+#define BOOT_ROW_WIFI_Y   0u
+#define BOOT_ROW_IMU_Y    20u
+#define BOOT_HOLD_OK_MS   400u
+#define BOOT_HOLD_FAIL_MS 800u
+static uint8 boot_phase;
+static uint32 boot_hold_ms, boot_hold_wait;
+
+static void boot_show_line(uint16 y, const char *text, uint16 color)
+{
+    char line[31];
+    (void)snprintf(line, sizeof(line), "%-30.30s", text);
+    ips200_set_color(color, RGB565_BLACK);
+    ips200_show_string(0, y, line);
+}
+
+static void boot_enter_menu(void)
+{
+    const uint32 irq = interrupt_global_disable();
+    key_clear_all_state();
+    interrupt_global_enable(irq);
+    moto_menu_init();
+    boot_phase = BOOT_DONE;
+}
+
 void moto_app_init(void)
 {
     left_output.pwm_off = right_output.pwm_off = 1;
     gate_init();
     moto_params_init();
     ips200_full(RGB565_BLACK);
-    ips200_set_color(RGB565_YELLOW, RGB565_BLACK);
-    ips200_show_string(0, 0, "WiFi SPI INIT...");
-    (void)moto_wifi_connect();
-    moto_menu_init();
-    (void)moto_recalibrate_imu();
+    boot_show_line(BOOT_ROW_WIFI_Y, "WiFi INIT...", RGB565_YELLOW);
+    boot_show_line(BOOT_ROW_IMU_Y, "IMU INIT...", RGB565_YELLOW);
+
+    const uint8 wifi_ok = moto_wifi_connect();
+    boot_show_line(BOOT_ROW_WIFI_Y,
+                   wifi_ok ? "WiFi INIT DONE" : "WiFi INIT FAIL",
+                   wifi_ok ? RGB565_GREEN : RGB565_RED);
+
+    if (moto_recalibrate_imu())
+    {
+        boot_show_line(BOOT_ROW_IMU_Y, "IMU INIT... (KEEP STILL)", RGB565_YELLOW);
+        boot_phase = BOOT_WAIT_IMU;
+    }
+    else
+    {
+        boot_show_line(BOOT_ROW_IMU_Y, "IMU INIT FAIL", RGB565_RED);
+        boot_hold_ms = gate_uptime_ms();
+        boot_hold_wait = BOOT_HOLD_FAIL_MS;
+        boot_phase = BOOT_HOLD;
+    }
 }
 
 void moto_app_poll(void)
 {
+    const uint32 now = gate_uptime_ms();
     gate_poll();
-    moto_menu_poll(gate_uptime_ms());
-    moto_wifi_poll(gate_uptime_ms());
+    if (boot_phase == BOOT_WAIT_IMU)
+    {
+        const uint8 phase = imu_phase;
+        if (phase == IMU_READY)
+        {
+            boot_show_line(BOOT_ROW_IMU_Y, "IMU INIT DONE", RGB565_GREEN);
+            boot_hold_ms = now;
+            boot_hold_wait = BOOT_HOLD_OK_MS;
+            boot_phase = BOOT_HOLD;
+        }
+        else if (phase == IMU_START_FAILED || phase == IMU_FAILED)
+        {
+            boot_show_line(BOOT_ROW_IMU_Y, "IMU INIT FAIL", RGB565_RED);
+            boot_hold_ms = now;
+            boot_hold_wait = BOOT_HOLD_FAIL_MS;
+            boot_phase = BOOT_HOLD;
+        }
+    }
+    else if (boot_phase == BOOT_HOLD)
+    {
+        if (now - boot_hold_ms >= boot_hold_wait)
+            boot_enter_menu();
+    }
+    else
+    {
+        moto_menu_poll(now);
+    }
+    moto_wifi_poll(now);
 }

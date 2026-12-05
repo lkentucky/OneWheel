@@ -184,8 +184,15 @@ class ParameterPage(W.QWidget):
         else:self.ui.collapsed.add(key)
         self.update_data()
 
+    def _matches_fixed_group(self, group):
+        if not self.fixed_group:
+            return True
+        if self.fixed_group == "Roll":
+            return group in ("Roll", "Rate", "Angle")
+        return group == self.fixed_group
+
     def expand_all(self,expanded):
-        groups=[g for g,names in self.ui.groups() if not self.fixed_group or any(self.engine.params[n].group==self.fixed_group for n in names)]
+        groups=[g for g,names in self.ui.groups() if any(self._matches_fixed_group(self.engine.params[n].group) for n in names)]
         if expanded:self.ui.collapsed.difference_update(groups)
         else:self.ui.collapsed.update(groups)
         self.update_data()
@@ -261,7 +268,7 @@ class ParameterPage(W.QWidget):
             self.signature=signature;self.table.clearSpans();self.table.setRowCount(0)
             self.editors.clear();self.rows.clear();self.group_rows.clear();self.table.entries.clear()
             for key,names in self.ui.groups(params):
-                if self.fixed_group and not any(params[n].group==self.fixed_group for n in names):continue
+                if not any(self._matches_fixed_group(params[n].group) for n in names):continue
                 row=self.table.rowCount();self.table.insertRow(row);self.group_rows[key]=row
                 self.table.entries[row]=("group",key)
                 item=W.QTableWidgetItem();item.setFlags(QtCore.Qt.ItemIsEnabled|QtCore.Qt.ItemIsSelectable|QtCore.Qt.ItemIsDragEnabled|QtCore.Qt.ItemIsDropEnabled)

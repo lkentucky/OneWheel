@@ -26,8 +26,9 @@ def change(stack, title, before, after, apply):
 
 
 RINGS = {'rate':'角速度环','angle':'角度环','rcy':'飞轮回收环','vel':'速度环'}
-GROUPS = {'Roll':'Roll 横滚','Pitch':'Pitch 俯仰','Yaw':'Yaw 航向','Lean':'压弯','Run':'跑车',
-          'Camera':'摄像头','Element':'赛道元素','Motor':'电机','Zero':'零点与保护','Odometry':'里程','IPM':'逆透视'}
+GROUPS = {'Rate':'角速度内环','Angle':'角度 & Yaw 环','Zero':'零点与轴向',
+          'Roll':'Roll 横滚','Pitch':'Pitch 俯仰','Yaw':'Yaw 航向','Lean':'压弯','Run':'跑车',
+          'Camera':'摄像头','Element':'赛道元素','Motor':'电机','Odometry':'里程','IPM':'逆透视'}
 
 
 def display_group(parameter):
