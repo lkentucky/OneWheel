@@ -126,10 +126,15 @@ void moto_encoder_tick_25ms(void)
 
 void moto_control_tick_2ms(void)
 {
-    const uint8 use_pitch=(moto_parameter[MP_AXIS]!=0.0f);
-    const float angle=use_pitch ? att.pitch : att.roll;
-    const float rate=use_pitch ? att.pitch_rate : att.roll_rate;
-    const float tilt=fabsf(moto_angle_delta_deg(angle,moto_parameter[moto_active_zero_id()]));
+    const uint8 axis_mode = (uint8)moto_parameter[MP_AXIS];
+    const uint8 run_roll = (uint8)(axis_mode == 0u || axis_mode == 2u);
+    const uint8 run_pitch = (uint8)(axis_mode == 1u || axis_mode == 2u);
+    const float roll_tilt = fabsf(moto_angle_delta_deg(att.roll, moto_parameter[MP_ROLL_ZERO]));
+    const float pitch_tilt = fabsf(moto_angle_delta_deg(att.pitch, moto_parameter[MP_PITCH_ZERO]));
+    const uint8 roll_start_bad = (uint8)(run_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_START_TILT_DEG));
+    const uint8 pitch_start_bad = (uint8)(run_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_START_TILT_DEG));
+    const uint8 roll_run_bad = (uint8)(run_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_STOP_TILT_DEG));
+    const uint8 pitch_run_bad = (uint8)(run_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_STOP_TILT_DEG));
     const uint8 key_stop=(uint8)(output_active() && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
     if (key_stop) physical_stop=1;
     if (stop_requested || key_stop)
@@ -147,7 +152,7 @@ void moto_control_tick_2ms(void)
             if (requested==MOTO_MOTOR_TEST)
                 state=MOTO_MOTOR_TEST;
             else if (imu_phase != IMU_READY) stop_control(MOTO_IMU_WAIT);
-            else if (!isfinite(tilt) || !isfinite(rate) || tilt > MOTO_START_TILT_DEG) stop_control(MOTO_TILT);
+            else if (roll_start_bad || pitch_start_bad) stop_control(MOTO_TILT);
             else
             {
                 moto_pid_reset();
@@ -168,24 +173,33 @@ void moto_control_tick_2ms(void)
         stop_control(MOTO_IMU_WAIT);
         return;
     }
-    if (!isfinite(tilt) || !isfinite(rate) || tilt > MOTO_STOP_TILT_DEG)
+    if (roll_run_bad || pitch_run_bad)
     {
         stop_control(MOTO_TILT);
         return;
     }
-    const float yaw_err = use_pitch ? 0.0f : (att.yaw - yaw_zero);
-    const float yaw_rate = use_pitch ? 0.0f : att.yaw_rate;
-    const float duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(rate)
-                                             : moto_pid_balance_2ms(angle, rate, yaw_err, yaw_rate);
-    if (!isfinite(duty))
+    float common = 0.0f;
+    float differential = 0.0f;
+    if (run_roll)
+    {
+        const float yaw_err = att.yaw - yaw_zero;
+        const float roll_duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(att.roll_rate)
+                                                      : moto_pid_balance_2ms(att.roll, att.roll_rate, yaw_err, att.yaw_rate);
+        /* PID uses target minus measured. On Roll, left tilt increases Roll,
+         * and positive left / negative right moves the vehicle left. */
+        differential = -roll_duty;
+    }
+    if (run_pitch)
+    {
+        const float pitch_duty = state==MOTO_RATE_TEST ? moto_pid_pitch_rate_test_2ms(att.pitch_rate)
+                                                       : moto_pid_pitch_2ms(att.pitch, att.pitch_rate);
+        common = (moto_parameter[MP_P_DIR] != 0.0f) ? -pitch_duty : pitch_duty;
+    }
+    if (!isfinite(common) || !isfinite(differential))
     {
         stop_control(MOTO_IMU_WAIT);
         return;
     }
-    /* PID uses target minus measured. On Roll, left tilt increases Roll,
-     * and positive left / negative right moves the vehicle left. */
-    const float common=use_pitch ? duty : 0.0f;
-    const float differential=use_pitch ? 0.0f : -duty;
     drive_channel(MOTO_LEFT_PWM, MOTO_LEFT_DIR, &left_output, common+differential);
     drive_channel(MOTO_RIGHT_PWM, MOTO_RIGHT_DIR, &right_output, common-differential);
 }
@@ -196,6 +210,7 @@ void moto_status_snapshot(moto_status_t *out)
     out->roll=att.roll; out->pitch=att.pitch; out->yaw=att.yaw;
     out->roll_rate=att.roll_rate; out->pitch_rate=att.pitch_rate;
     out->target_rate=moto_pid_target_rate();
+    out->pitch_target_rate=moto_pid_pitch_target_rate();
     out->encoder_left=encoder_left; out->encoder_right=encoder_right;
     out->speed_left=encoder_left*40; out->speed_right=encoder_right*40;
     out->pwm_left=left_output.duty; out->pwm_right=right_output.duty;

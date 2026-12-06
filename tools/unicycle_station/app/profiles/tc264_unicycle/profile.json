@@ -601,46 +601,82 @@
       "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
     },
     "p_angle_kp": {
-      "label": "俯仰角度环 KP",
-      "step": 0.2,
+      "label": "Pitch 角度环 KP",
+      "step": 0.5,
       "decimals": 2,
-      "default": 8.999999,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kp 保持原值，无需手动换算。"
+      "default": 4.0,
+      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kp 保持原值，无需手动换算。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 150,
+      "sort_order": 44,
+      "runtime_writable": true
     },
     "p_angle_ki": {
-      "label": "俯仰角度环 KI",
+      "label": "Pitch 角度环 KI",
       "step": 0.01,
       "decimals": 3,
       "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Ki×0.2，无需手动换算。"
+      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Ki×0.2，无需手动换算。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 10,
+      "sort_order": 46,
+      "runtime_writable": true
     },
     "p_angle_kd": {
-      "label": "俯仰角度环 KD",
-      "step": 0.2,
+      "label": "Pitch 角度环 KD",
+      "step": 1.0,
       "decimals": 2,
       "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kd×5，无需手动换算。"
+      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kd×5，无需手动换算。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 200,
+      "sort_order": 45,
+      "runtime_writable": true
     },
     "p_rate_kp": {
-      "label": "俯仰角速度环 KP",
+      "label": "Pitch 角速度内环 KP",
       "step": 0.5,
       "decimals": 2,
       "default": 20.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 200,
+      "sort_order": 40,
+      "runtime_writable": true
     },
     "p_rate_ki": {
-      "label": "俯仰角速度环 KI",
+      "label": "Pitch 角速度内环 KI",
       "step": 0.01,
       "decimals": 3,
-      "default": 0.6400001,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "default": 0.5,
+      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 20,
+      "sort_order": 41,
+      "runtime_writable": true
     },
     "p_rate_kd": {
-      "label": "俯仰角速度环 KD",
-      "step": 0.5,
+      "label": "Pitch 角速度内环 KD",
+      "step": 0.1,
       "decimals": 2,
       "default": 0.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
+      "group": "Pitch",
+      "unit": "",
+      "min": 0,
+      "max": 100,
+      "sort_order": 42,
+      "runtime_writable": true
     },
     "y_angle_kp": {
       "label": "航向角度环 KP",
@@ -968,24 +1004,54 @@
       "type": "int",
       "step": 1,
       "min": 0,
-      "max": 1,
+      "max": 2,
       "default": 0,
       "sort_order": 32,
       "dangerous": true,
       "requires_stopped": true,
       "enum_options": {
-        "0": "Roll 差速",
-        "1": "Pitch 同向"
+        "0": "Roll 单轴",
+        "1": "Pitch 单轴",
+        "2": "Roll+Pitch 双轴"
       },
-      "description": "0=Roll 左右差速平衡，1=Pitch 同向平衡"
+      "description": "0=Roll 差速，1=Pitch 同向，2=Roll+Pitch 双轴同时平衡"
+    },
+    "p_pwm_limit": {
+      "label": "Pitch PWM 上限",
+      "group": "Pitch",
+      "unit": "duty",
+      "type": "int",
+      "step": 100,
+      "min": 0,
+      "max": 9800,
+      "default": 4000,
+      "sort_order": 43,
+      "runtime_writable": false
+    },
+    "p_dir": {
+      "label": "Pitch 输出方向",
+      "group": "Pitch",
+      "unit": "",
+      "type": "int",
+      "step": 1,
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "sort_order": 47,
+      "dangerous": true,
+      "requires_stopped": true,
+      "enum_options": {
+        "0": "正向 (+1)",
+        "1": "反向 (-1)"
+      }
     }
   },
   "parameter_groups": [
     "Rate",
     "Angle",
+    "Pitch",
     "Zero",
     "Roll",
-    "Pitch",
     "Yaw",
     "Lean",
     "Run",

@@ -79,19 +79,30 @@ static int pid_mask_bit(const char *name)
     if (!strcmp(name, "r_angle_kp")) return 3;
     if (!strcmp(name, "r_angle_ki")) return 4;
     if (!strcmp(name, "r_angle_kd")) return 5;
+    if (!strcmp(name, "p_rate_kp")) return 9;
+    if (!strcmp(name, "p_rate_ki")) return 10;
+    if (!strcmp(name, "p_rate_kd")) return 11;
+    if (!strcmp(name, "p_angle_kp")) return 12;
+    if (!strcmp(name, "p_angle_ki")) return 13;
+    if (!strcmp(name, "p_angle_kd")) return 14;
     return -1;
 }
 
 static uint8 param_dangerous(const moto_parameter_desc *d)
 {
-    return (uint8)(!strcmp(d->group, "Zero"));
+    return (uint8)(!strcmp(d->group, "Zero") || !strcmp(d->name, "p_dir"));
 }
 
 static uint32 current_pid_mask(const moto_status_t *s)
 {
     if (s->motor_test) return 0u;
-    if (s->rate_test) return 0x00000007u; /* r_rate_kp/ki/kd */
-    return 0x0000003Fu;                  /* r_rate_* + r_angle_* */
+    const uint8 axis = (uint8)moto_parameter[MP_AXIS];
+    uint32 mask = 0u;
+    if (axis == 0u || axis == 2u)
+        mask |= s->rate_test ? 0x00000007u : 0x0000003Fu; /* r_rate_* (+ r_angle_*) */
+    if (axis == 1u || axis == 2u)
+        mask |= s->rate_test ? 0x00000E00u : 0x00007E00u; /* p_rate_* (+ p_angle_*) */
+    return mask;
 }
 
 static uint8 group_exists(const char *group)

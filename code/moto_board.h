@@ -48,6 +48,15 @@
 #define MOTO_YAW_ANG_K        0.0f
 #define MOTO_YAW_LEAN_LIMIT   8.0f
 
+#define MOTO_P_RATE_KP        20.0f
+#define MOTO_P_RATE_KI        0.5f
+#define MOTO_P_RATE_KD        0.0f
+#define MOTO_P_PWM_LIMIT      4000.0f
+#define MOTO_P_ANGLE_KP       4.0f
+#define MOTO_P_ANGLE_KD       0.0f
+#define MOTO_P_ANGLE_KI       0.0f
+#define MOTO_P_DIR_INVERT     0.0f
+
 #define MOTO_START_TILT_DEG  12.0f
 #define MOTO_STOP_TILT_DEG   35.0f
 #endif

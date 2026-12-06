@@ -5,9 +5,17 @@
 #include <math.h>
 #include <stdint.h>
 
-static float angle_integral, target_rate, yaw_rate_filt;
-static float last_rate_error, prev_rate_error, rate_duty;
-static uint8_t angle_divider;
+typedef struct {
+    float angle_integral;
+    float target_rate;
+    float last_rate_error;
+    float prev_rate_error;
+    float rate_duty;
+    uint8_t angle_divider;
+} moto_axis_pid_t;
+
+static moto_axis_pid_t roll_pid, pitch_pid;
+static float yaw_rate_filt;
 
 static float clamp_symmetric(float value, float limit)
 {
@@ -16,28 +24,36 @@ static float clamp_symmetric(float value, float limit)
     return value;
 }
 
-void moto_pid_reset(void)
+static void reset_axis(moto_axis_pid_t *axis)
 {
-    angle_integral = target_rate = yaw_rate_filt = 0.0f;
-    last_rate_error = prev_rate_error = rate_duty = 0.0f;
-    angle_divider = 0;
+    axis->angle_integral = axis->target_rate = 0.0f;
+    axis->last_rate_error = axis->prev_rate_error = axis->rate_duty = 0.0f;
+    axis->angle_divider = 0u;
 }
 
-static float rate_pid(float requested_rate,float rate_dps)
+void moto_pid_reset(void)
+{
+    reset_axis(&roll_pid);
+    reset_axis(&pitch_pid);
+    yaw_rate_filt = 0.0f;
+}
+
+static float rate_pid_step(moto_axis_pid_t *axis, float requested_rate, float rate_dps,
+                           float kp, float ki, float kd, float pwm_limit)
 {
     const float rate_error = requested_rate - rate_dps;
-    const float delta = moto_parameter[MP_RATE_KP] * (rate_error - last_rate_error) +
-                        moto_parameter[MP_RATE_KI] * rate_error +
-                        moto_parameter[MP_RATE_KD] * (rate_error - 2.0f * last_rate_error + prev_rate_error);
-    prev_rate_error = last_rate_error;
-    last_rate_error = rate_error;
-    rate_duty = clamp_symmetric(rate_duty + delta, moto_parameter[MP_PWM_LIMIT]);
-    return rate_duty;
+    const float delta = kp * (rate_error - axis->last_rate_error) +
+                        ki * rate_error +
+                        kd * (rate_error - 2.0f * axis->last_rate_error + axis->prev_rate_error);
+    axis->prev_rate_error = axis->last_rate_error;
+    axis->last_rate_error = rate_error;
+    axis->rate_duty = clamp_symmetric(axis->rate_duty + delta, pwm_limit);
+    return axis->rate_duty;
 }
 
 float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, float yaw_rate_dps)
 {
-    if (angle_divider == 0u)
+    if (roll_pid.angle_divider == 0u)
     {
         /* Positive differential output (left > 0, right < 0) increases Yaw on
          * this vehicle, so positive Yaw gains lean target Roll negative when
@@ -48,24 +64,60 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, f
               moto_parameter[MP_YAW_ANG_K] * yaw_err_deg),
             MOTO_YAW_LEAN_LIMIT);
         const float target_angle = moto_angle_delta_deg(
-            moto_parameter[moto_active_zero_id()] + yaw_offset, 0.0f);
+            moto_parameter[MP_ROLL_ZERO] + yaw_offset, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, angle_deg);
         const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
-        angle_integral = clamp_symmetric(angle_integral + error, MOTO_ANGLE_I_LIMIT);
-        target_rate = moto_parameter[MP_ANGLE_KP] * inner + moto_parameter[MP_ANGLE_KP_OUTER] * (error-inner) +
-                      moto_parameter[MP_ANGLE_KI] * angle_integral + moto_parameter[MP_ANGLE_KD] * rate_dps / 100.0f;
+        roll_pid.angle_integral = clamp_symmetric(roll_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
+        roll_pid.target_rate = moto_parameter[MP_ANGLE_KP] * inner +
+                               moto_parameter[MP_ANGLE_KP_OUTER] * (error - inner) +
+                               moto_parameter[MP_ANGLE_KI] * roll_pid.angle_integral +
+                               moto_parameter[MP_ANGLE_KD] * rate_dps / 100.0f;
     }
-    angle_divider ^= 1u;
+    roll_pid.angle_divider ^= 1u;
 
-    return rate_pid(target_rate, rate_dps);
+    return rate_pid_step(&roll_pid, roll_pid.target_rate, rate_dps,
+                         moto_parameter[MP_RATE_KP], moto_parameter[MP_RATE_KI],
+                         moto_parameter[MP_RATE_KD], moto_parameter[MP_PWM_LIMIT]);
+}
+
+float moto_pid_pitch_2ms(float pitch_deg, float pitch_rate_dps)
+{
+    if (pitch_pid.angle_divider == 0u)
+    {
+        const float target_angle = moto_angle_delta_deg(moto_parameter[MP_PITCH_ZERO], 0.0f);
+        const float error = moto_angle_delta_deg(target_angle, pitch_deg);
+        pitch_pid.angle_integral = clamp_symmetric(pitch_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
+        pitch_pid.target_rate = moto_parameter[MP_P_ANGLE_KP] * error +
+                                moto_parameter[MP_P_ANGLE_KI] * pitch_pid.angle_integral +
+                                moto_parameter[MP_P_ANGLE_KD] * pitch_rate_dps / 100.0f;
+    }
+    pitch_pid.angle_divider ^= 1u;
+
+    return rate_pid_step(&pitch_pid, pitch_pid.target_rate, pitch_rate_dps,
+                         moto_parameter[MP_P_RATE_KP], moto_parameter[MP_P_RATE_KI],
+                         moto_parameter[MP_P_RATE_KD], moto_parameter[MP_P_PWM_LIMIT]);
 }
 
 float moto_pid_rate_test_2ms(float rate_dps)
 {
-    return rate_pid(0.0f, rate_dps);
+    return rate_pid_step(&roll_pid, 0.0f, rate_dps,
+                         moto_parameter[MP_RATE_KP], moto_parameter[MP_RATE_KI],
+                         moto_parameter[MP_RATE_KD], moto_parameter[MP_PWM_LIMIT]);
+}
+
+float moto_pid_pitch_rate_test_2ms(float pitch_rate_dps)
+{
+    return rate_pid_step(&pitch_pid, 0.0f, pitch_rate_dps,
+                         moto_parameter[MP_P_RATE_KP], moto_parameter[MP_P_RATE_KI],
+                         moto_parameter[MP_P_RATE_KD], moto_parameter[MP_P_PWM_LIMIT]);
 }
 
 float moto_pid_target_rate(void)
 {
-    return target_rate;
+    return roll_pid.target_rate;
+}
+
+float moto_pid_pitch_target_rate(void)
+{
+    return pitch_pid.target_rate;
 }

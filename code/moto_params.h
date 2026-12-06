@@ -6,7 +6,10 @@ typedef enum {
     MP_AXIS, MP_ROLL_ZERO, MP_ANGLE_KP, MP_ANGLE_KD, MP_ANGLE_KI,
     MP_ANGLE_KP_OUTER, MP_ANGLE_BREAK, MP_RATE_KP, MP_RATE_KI,
     MP_RATE_KD, MP_PWM_LIMIT, MP_PITCH_ZERO,
-    MP_YAW_RATE_K, MP_YAW_ANG_K, MP_COUNT
+    MP_YAW_RATE_K, MP_YAW_ANG_K,
+    MP_P_RATE_KP, MP_P_RATE_KI, MP_P_RATE_KD, MP_P_PWM_LIMIT,
+    MP_P_ANGLE_KP, MP_P_ANGLE_KD, MP_P_ANGLE_KI, MP_P_DIR,
+    MP_COUNT
 } moto_parameter_id;
 
 typedef struct {
@@ -20,7 +23,7 @@ extern float moto_parameter[MP_COUNT];
 
 static inline moto_parameter_id moto_active_zero_id(void)
 {
-    return moto_parameter[MP_AXIS]!=0.0f ? MP_PITCH_ZERO : MP_ROLL_ZERO;
+    return moto_parameter[MP_AXIS]==1.0f ? MP_PITCH_ZERO : MP_ROLL_ZERO;
 }
 
 void moto_params_init(void);

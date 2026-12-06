@@ -5,7 +5,7 @@
 #define MOTO_JOG_PWM_LIMIT 3000
 
 typedef struct {
-    float roll, pitch, yaw, roll_rate, pitch_rate, target_rate;
+    float roll, pitch, yaw, roll_rate, pitch_rate, target_rate, pitch_target_rate;
     int encoder_left, encoder_right;
     int speed_left, speed_right;
     uint16 pwm_left, pwm_right;

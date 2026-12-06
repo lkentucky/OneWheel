@@ -12,7 +12,7 @@
 #include <math.h>
 #include <stdio.h>
 
-enum { PAGE_ROOT, PAGE_PID, PAGE_ZERO,
+enum { PAGE_ROOT, PAGE_PID, PAGE_PITCH_PID, PAGE_ZERO,
        PAGE_ATTITUDE, PAGE_MOTOR, PAGE_GATE, PAGE_WIFI, PAGE_STORAGE };
 enum { ACT_BALANCE, ACT_RATE, ACT_MOTOR_LEFT, ACT_MOTOR_RIGHT, ACT_MOTOR_BOTH,
        ACT_ZERO, ACT_IMU, ACT_WIFI, ACT_SAVE, ACT_LOAD, ACT_DEFAULTS };
@@ -85,7 +85,7 @@ static void add_back(Menu_Item *parent)
 
 static uint8 fixed_step(const moto_parameter_desc *d)
 {
-    return d->integer && d->minimum>=-1.0f && d->maximum<=1.0f;
+    return d->integer && d->minimum>=-1.0f && d->maximum<=2.0f;
 }
 
 static float parameter_step(const Menu_Item *node)
@@ -128,13 +128,20 @@ void moto_menu_init(void)
     Menu_Item *root=folder(0,"OneWheel V2.6",PAGE_ROOT);
     action(root,"Start balance",ACT_BALANCE);
     Menu_Item *pid=folder(root,"PID",PAGE_PID);
+    item_param(pid,MP_AXIS);
+    Menu_Item *pitch_pid=folder(pid,"Pitch PID",PAGE_PITCH_PID);
+    for (unsigned i=MP_P_RATE_KP;i<=MP_P_DIR;++i) item_param(pitch_pid,i);
+    action(pitch_pid,"Start Rate Test",ACT_RATE);
+    action(pitch_pid,"Start Balance Test",ACT_BALANCE);
+    item_param(pitch_pid,MP_AXIS);
+    action(pitch_pid,"Save to Flash",ACT_SAVE);
+    add_back(pitch_pid);
     for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(pid,i);
     for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(pid,i);
     item_param(pid,MP_YAW_RATE_K);
     item_param(pid,MP_YAW_ANG_K);
     action(pid,"Start Rate Test",ACT_RATE);
     action(pid,"Start Balance Test",ACT_BALANCE);
-    item_param(pid,MP_AXIS);
     action(pid,"Save to Flash",ACT_SAVE);
     add_back(pid);
 
@@ -205,7 +212,12 @@ static void draw_list(const moto_status_t *s)
         const float step=parameter_step(node);
         const int decimals=d->integer?0:(int)Menu_Edit_Decimals(step,3u);
         if (d==&moto_parameter_table[MP_AXIS])
-            (void)snprintf(value,sizeof(value),"%s",setting!=0.0f?"Pitch / Common":"Roll / Diff");
+        {
+            const uint8 m=(uint8)setting;
+            (void)snprintf(value,sizeof(value),"%s",m==2u?"Dual (R+P)":m==1u?"Pitch / Common":"Roll / Diff");
+        }
+        else if (d==&moto_parameter_table[MP_P_DIR])
+            (void)snprintf(value,sizeof(value),"%s",setting!=0.0f?"Invert (-1)":"Normal (+1)");
         else
             (void)snprintf(value,sizeof(value),"%.*f",decimals,(double)setting);
         show_columns(y,text,color,value,editing==node?RGB565_RED:RGB565_GREEN);
@@ -227,10 +239,20 @@ static void draw(uint32 now,uint8 redraw)
     {
     case PAGE_ROOT:
         show_columns(149,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
-        (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis?s.pitch:s.roll),(double)moto_parameter[moto_active_zero_id()]);
-        show_columns(165,axis?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
-        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
-        show_columns(181,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        if (axis==2u)
+        {
+            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll,(double)s.pitch);
+            show_columns(165,"Dual R / P",RGB565_WHITE,line,RGB565_CYAN);
+            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll_rate,(double)s.pitch_rate);
+            show_columns(181,"Rate R / P",RGB565_WHITE,line,RGB565_CYAN);
+        }
+        else
+        {
+            (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis==1u?s.pitch:s.roll),(double)moto_parameter[moto_active_zero_id()]);
+            show_columns(165,axis==1u?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis==1u?s.pitch_rate:s.roll_rate),(double)(axis==1u?s.pitch_target_rate:s.target_rate));
+            show_columns(181,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        }
         (void)snprintf(line,sizeof(line),"L %u / R %u",(unsigned)s.pwm_left,(unsigned)s.pwm_right);
         show_columns(197,"PWM",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"%+d / %+d",s.speed_left,s.speed_right);
@@ -241,10 +263,17 @@ static void draw(uint32 now,uint8 redraw)
         show_line(261,s.imu_fault,RGB565_RED);
         break;
     case PAGE_PID:
-        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis?s.pitch_rate:s.roll_rate),(double)s.target_rate);
-        show_columns(232,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
-        show_columns(252,axis?"Test Pitch":"Test Roll",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
+    case PAGE_PITCH_PID:
+    {
+        const uint8 show_pitch=(uint8)(page->page==PAGE_PITCH_PID || axis==1u);
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",
+                       (double)(show_pitch?s.pitch_rate:s.roll_rate),
+                       (double)(show_pitch?s.pitch_target_rate:s.target_rate));
+        show_columns(232,show_pitch?"P Rate Act/Tgt":"R Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(252,axis==2u?"Test Dual":axis==1u?"Test Pitch":"Test Roll",
+                     RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
         break;
+    }
     case PAGE_ZERO:
     case PAGE_ATTITUDE:
         (void)snprintf(line,sizeof(line),"%+.2f deg",(double)s.roll);

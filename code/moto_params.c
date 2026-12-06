@@ -5,7 +5,7 @@
 #include <string.h>
 
 const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
-    {"bal_axis",        "Balance axis",     "Zero",  MOTO_BALANCE_USE_PITCH, 0, 1, 1, 1},
+    {"bal_axis",        "Balance axis",     "Zero",  MOTO_BALANCE_USE_PITCH, 0, 2, 1, 1},
     {"bal_roll_zero",   "Roll Zero",      "Zero",  MOTO_BALANCE_ZERO_DEG, -180, 180, .1f, 0},
     {"r_angle_kp",      "Angle KP",       "Angle", MOTO_ANGLE_KP, 0, 150, .5f, 0},
     {"r_angle_kd",      "Angle KD",       "Angle", MOTO_ANGLE_KD, 0, 200, 1, 0},
@@ -19,6 +19,14 @@ const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
     {"bal_pitch_zero",  "Pitch Zero",     "Zero",  0.0f, -180, 180, .1f, 0},
     {"y_rate_k",        "Yaw Rate K",     "Angle", MOTO_YAW_RATE_K, -0.5f, 0.5f, .01f, 0},
     {"y_ang_k",         "Yaw Ang K",      "Angle", MOTO_YAW_ANG_K, -0.5f, 0.5f, .01f, 0},
+    {"p_rate_kp",       "P Rate KP",      "Pitch", MOTO_P_RATE_KP, 0, 200, .5f, 0},
+    {"p_rate_ki",       "P Rate KI",      "Pitch", MOTO_P_RATE_KI, 0, 20, .01f, 0},
+    {"p_rate_kd",       "P Rate KD",      "Pitch", MOTO_P_RATE_KD, 0, 100, .1f, 0},
+    {"p_pwm_limit",     "P PWM limit",    "Pitch", MOTO_P_PWM_LIMIT, 0, MOTO_PWM_MAX, 100, 1},
+    {"p_angle_kp",      "P Angle KP",     "Pitch", MOTO_P_ANGLE_KP, 0, 150, .5f, 0},
+    {"p_angle_kd",      "P Angle KD",     "Pitch", MOTO_P_ANGLE_KD, 0, 200, 1, 0},
+    {"p_angle_ki",      "P Angle KI",     "Pitch", MOTO_P_ANGLE_KI, 0, 10, .01f, 0},
+    {"p_dir",           "Pitch Dir",      "Pitch", MOTO_P_DIR_INVERT, 0, 1, 1, 1},
 };
 float moto_parameter[MP_COUNT];
 static float stored[MP_COUNT];
@@ -26,7 +34,9 @@ static uint8 has_saved;
 static uint32 parameter_revision;
 
 #define RECORD_MAGIC 0x4d323642u
-#define RECORD_VERSION 4u
+#define RECORD_VERSION 5u
+#define LEGACY_V4_VERSION 4u
+#define LEGACY_V4_PARAM_COUNT 14u
 #define LEGACY_V3_VERSION 3u
 #define LEGACY_V3_PARAM_COUNT 14u
 #define LEGACY_V2_VERSION 2u
@@ -69,6 +79,7 @@ static uint8 read_record(unsigned page,uint32 *words)
     if (words[0]!=RECORD_MAGIC) return 0;
     unsigned params;
     if (words[1]==RECORD_VERSION) params=MP_COUNT;
+    else if (words[1]==LEGACY_V4_VERSION) params=LEGACY_V4_PARAM_COUNT;
     else if (words[1]==LEGACY_V3_VERSION) params=LEGACY_V3_PARAM_COUNT;
     else if (words[1]==LEGACY_V2_VERSION) params=LEGACY_V2_PARAM_COUNT;
     else if (words[1]==LEGACY_V1_VERSION) params=LEGACY_V1_PARAM_COUNT;
@@ -134,11 +145,13 @@ uint8 moto_params_load(void)
         memcpy(stored,words+3,LEGACY_V2_PARAM_COUNT*sizeof(stored[0]));
     else if (words[1]==LEGACY_V3_VERSION)
     {
-        /* V3 used negative stabilizing Yaw gains; negate on load for V4 positive sign. */
+        /* V3 used negative stabilizing Yaw gains; negate on load for V4+ positive sign. */
         memcpy(stored,words+3,LEGACY_V3_PARAM_COUNT*sizeof(stored[0]));
         if (stored[MP_YAW_RATE_K]!=0.0f) stored[MP_YAW_RATE_K]=-stored[MP_YAW_RATE_K];
         if (stored[MP_YAW_ANG_K]!=0.0f) stored[MP_YAW_ANG_K]=-stored[MP_YAW_ANG_K];
     }
+    else if (words[1]==LEGACY_V4_VERSION)
+        memcpy(stored,words+3,LEGACY_V4_PARAM_COUNT*sizeof(stored[0]));
     else memcpy(stored,words+3,sizeof(stored));
     memcpy(moto_parameter,stored,sizeof(stored));
     ++parameter_revision;
