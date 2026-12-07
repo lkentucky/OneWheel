@@ -5,11 +5,11 @@
 #define MOTO_JOG_PWM_LIMIT 3000
 
 typedef struct {
-    float roll, pitch, yaw, roll_rate, pitch_rate, target_rate, pitch_target_rate;
+    float roll, pitch, yaw, roll_rate, pitch_rate, yaw_rate, target_rate, pitch_target_rate;
     int encoder_left, encoder_right;
     int speed_left, speed_right;
     uint16 pwm_left, pwm_right;
-    uint8 dir_left, dir_right, active, ready, motor_test, rate_test, imu_bits, att_bits;
+    uint8 dir_left, dir_right, active, ready, motor_test, rate_test, roll_on, pitch_on, imu_bits, att_bits;
     const char *state, *imu_state, *imu_fault;
 } moto_status_t;
 
@@ -23,7 +23,12 @@ void moto_encoder_tick_25ms(void);
 void moto_status_snapshot(moto_status_t *out);
 uint8 moto_stopped(void);
 uint8 moto_start_request(void);
-uint8 moto_rate_test_request(void);
+uint8 moto_roll_rate_test_request(void);
+uint8 moto_roll_balance_test_request(void);
+uint8 moto_pitch_rate_test_request(void);
+uint8 moto_pitch_balance_test_request(void);
+uint8 moto_yaw_rate_test_request(void);
+uint8 moto_roll_yaw_test_request(void);
 uint8 moto_motor_test_request(int left_pwm,int right_pwm);
 void moto_stop_request(void);
 uint8 moto_take_stop_key(void);

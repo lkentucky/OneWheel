@@ -12,9 +12,10 @@
 #include <math.h>
 #include <stdio.h>
 
-enum { PAGE_ROOT, PAGE_PID, PAGE_PITCH_PID, PAGE_ZERO,
+enum { PAGE_ROOT, PAGE_PID, PAGE_ROLL_PID, PAGE_PITCH_PID, PAGE_YAW_PID, PAGE_ZERO,
        PAGE_ATTITUDE, PAGE_MOTOR, PAGE_GATE, PAGE_WIFI, PAGE_STORAGE };
-enum { ACT_BALANCE, ACT_RATE, ACT_MOTOR_LEFT, ACT_MOTOR_RIGHT, ACT_MOTOR_BOTH,
+enum { ACT_BALANCE, ACT_ROLL_RATE, ACT_ROLL_BAL, ACT_PITCH_RATE, ACT_PITCH_BAL,
+       ACT_YAW_RATE, ACT_ROLL_YAW, ACT_MOTOR_LEFT, ACT_MOTOR_RIGHT, ACT_MOTOR_BOTH,
        ACT_ZERO, ACT_IMU, ACT_WIFI, ACT_SAVE, ACT_LOAD, ACT_DEFAULTS };
 /* IPS200 in portrait, 240 x 320 with 8 x 16 characters. */
 #define UI_COLUMNS     30u
@@ -128,20 +129,31 @@ void moto_menu_init(void)
     Menu_Item *root=folder(0,"OneWheel V2.6",PAGE_ROOT);
     action(root,"Start balance",ACT_BALANCE);
     Menu_Item *pid=folder(root,"PID",PAGE_PID);
-    item_param(pid,MP_AXIS);
-    Menu_Item *pitch_pid=folder(pid,"Pitch PID",PAGE_PITCH_PID);
+    Menu_Item *roll_pid=folder(pid,"Roll",PAGE_ROLL_PID);
+    for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(roll_pid,i);
+    for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(roll_pid,i);
+    action(roll_pid,"Rate Test",ACT_ROLL_RATE);
+    action(roll_pid,"Balance Test",ACT_ROLL_BAL);
+    action(roll_pid,"Dual Balance",ACT_BALANCE);
+    action(roll_pid,"Save to Flash",ACT_SAVE);
+    add_back(roll_pid);
+
+    Menu_Item *pitch_pid=folder(pid,"Pitch",PAGE_PITCH_PID);
     for (unsigned i=MP_P_RATE_KP;i<=MP_P_DIR;++i) item_param(pitch_pid,i);
-    action(pitch_pid,"Start Rate Test",ACT_RATE);
-    action(pitch_pid,"Start Balance Test",ACT_BALANCE);
-    item_param(pitch_pid,MP_AXIS);
+    action(pitch_pid,"Rate Test",ACT_PITCH_RATE);
+    action(pitch_pid,"Balance Test",ACT_PITCH_BAL);
+    action(pitch_pid,"Dual Balance",ACT_BALANCE);
     action(pitch_pid,"Save to Flash",ACT_SAVE);
     add_back(pitch_pid);
-    for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(pid,i);
-    for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(pid,i);
-    item_param(pid,MP_YAW_RATE_K);
-    item_param(pid,MP_YAW_ANG_K);
-    action(pid,"Start Rate Test",ACT_RATE);
-    action(pid,"Start Balance Test",ACT_BALANCE);
+
+    Menu_Item *yaw_pid=folder(pid,"Yaw",PAGE_YAW_PID);
+    item_param(yaw_pid,MP_YAW_RATE_K);
+    item_param(yaw_pid,MP_YAW_ANG_K);
+    action(yaw_pid,"Rate Test",ACT_YAW_RATE);
+    action(yaw_pid,"Roll+Yaw Test",ACT_ROLL_YAW);
+    action(yaw_pid,"Save to Flash",ACT_SAVE);
+    add_back(yaw_pid);
+
     action(pid,"Save to Flash",ACT_SAVE);
     add_back(pid);
 
@@ -211,12 +223,7 @@ static void draw_list(const moto_status_t *s)
         const float setting=parameter_value(node);
         const float step=parameter_step(node);
         const int decimals=d->integer?0:(int)Menu_Edit_Decimals(step,3u);
-        if (d==&moto_parameter_table[MP_AXIS])
-        {
-            const uint8 m=(uint8)setting;
-            (void)snprintf(value,sizeof(value),"%s",m==2u?"Dual (R+P)":m==1u?"Pitch / Common":"Roll / Diff");
-        }
-        else if (d==&moto_parameter_table[MP_P_DIR])
+        if (d==&moto_parameter_table[MP_P_DIR])
             (void)snprintf(value,sizeof(value),"%s",setting!=0.0f?"Invert (-1)":"Normal (+1)");
         else
             (void)snprintf(value,sizeof(value),"%.*f",decimals,(double)setting);
@@ -226,7 +233,6 @@ static void draw_list(const moto_status_t *s)
 
 static void draw(uint32 now,uint8 redraw)
 {
-    const uint8 axis=(uint8)moto_parameter[MP_AXIS];
     moto_status_t s;
     char line[64];
     moto_status_snapshot(&s);
@@ -239,20 +245,10 @@ static void draw(uint32 now,uint8 redraw)
     {
     case PAGE_ROOT:
         show_columns(149,"Balance",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_YELLOW);
-        if (axis==2u)
-        {
-            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll,(double)s.pitch);
-            show_columns(165,"Dual R / P",RGB565_WHITE,line,RGB565_CYAN);
-            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll_rate,(double)s.pitch_rate);
-            show_columns(181,"Rate R / P",RGB565_WHITE,line,RGB565_CYAN);
-        }
-        else
-        {
-            (void)snprintf(line,sizeof(line),"%+.2f / %+.2f",(double)(axis==1u?s.pitch:s.roll),(double)moto_parameter[moto_active_zero_id()]);
-            show_columns(165,axis==1u?"Pitch Act/Tgt":"Roll Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
-            (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)(axis==1u?s.pitch_rate:s.roll_rate),(double)(axis==1u?s.pitch_target_rate:s.target_rate));
-            show_columns(181,"Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
-        }
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll,(double)s.pitch);
+        show_columns(165,"Dual R / P",RGB565_WHITE,line,RGB565_CYAN);
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll_rate,(double)s.pitch_rate);
+        show_columns(181,"Rate R / P",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"L %u / R %u",(unsigned)s.pwm_left,(unsigned)s.pwm_right);
         show_columns(197,"PWM",RGB565_WHITE,line,RGB565_CYAN);
         (void)snprintf(line,sizeof(line),"%+d / %+d",s.speed_left,s.speed_right);
@@ -263,17 +259,25 @@ static void draw(uint32 now,uint8 redraw)
         show_line(261,s.imu_fault,RGB565_RED);
         break;
     case PAGE_PID:
-    case PAGE_PITCH_PID:
-    {
-        const uint8 show_pitch=(uint8)(page->page==PAGE_PITCH_PID || axis==1u);
-        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",
-                       (double)(show_pitch?s.pitch_rate:s.roll_rate),
-                       (double)(show_pitch?s.pitch_target_rate:s.target_rate));
-        show_columns(232,show_pitch?"P Rate Act/Tgt":"R Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
-        show_columns(252,axis==2u?"Test Dual":axis==1u?"Test Pitch":"Test Roll",
-                     RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
+        show_columns(165,"Default",RGB565_WHITE,"Dual (R+P)",RGB565_CYAN);
+        show_columns(185,"Yaw Loop",RGB565_WHITE,"OFF (Yaw page)",RGB565_GRAY);
+        show_columns(252,"State",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
         break;
-    }
+    case PAGE_ROLL_PID:
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.roll_rate,(double)s.target_rate);
+        show_columns(232,"R Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(252,"Roll",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
+        break;
+    case PAGE_PITCH_PID:
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.pitch_rate,(double)s.pitch_target_rate);
+        show_columns(232,"P Rate Act/Tgt",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(252,"Pitch",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
+        break;
+    case PAGE_YAW_PID:
+        (void)snprintf(line,sizeof(line),"%+.1f / %+.1f",(double)s.yaw,(double)s.yaw_rate);
+        show_columns(232,"Yaw / Rate",RGB565_WHITE,line,RGB565_CYAN);
+        show_columns(252,"Yaw",RGB565_WHITE,s.state,s.active?RGB565_GREEN:RGB565_GRAY);
+        break;
     case PAGE_ZERO:
     case PAGE_ATTITUDE:
         (void)snprintf(line,sizeof(line),"%+.2f deg",(double)s.roll);
@@ -356,10 +360,25 @@ static void run_action(uint8 id,uint32 now)
     switch (id)
     {
     case ACT_BALANCE:
-        message(moto_start_request()?"START REQUESTED":"IMU NOT READY",now);
+        message(moto_start_request()?"DUAL R+P REQUESTED":"IMU NOT READY",now);
         break;
-    case ACT_RATE:
-        message(moto_rate_test_request()?"RATE TEST REQUESTED":"IMU NOT READY",now);
+    case ACT_ROLL_RATE:
+        message(moto_roll_rate_test_request()?"ROLL RATE REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_ROLL_BAL:
+        message(moto_roll_balance_test_request()?"ROLL BAL REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_PITCH_RATE:
+        message(moto_pitch_rate_test_request()?"PITCH RATE REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_PITCH_BAL:
+        message(moto_pitch_balance_test_request()?"PITCH BAL REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_YAW_RATE:
+        message(moto_yaw_rate_test_request()?"YAW RATE REQUESTED":"IMU NOT READY",now);
+        break;
+    case ACT_ROLL_YAW:
+        message(moto_roll_yaw_test_request()?"ROLL+YAW REQUESTED":"IMU NOT READY",now);
         break;
     case ACT_MOTOR_LEFT:
     case ACT_MOTOR_RIGHT:

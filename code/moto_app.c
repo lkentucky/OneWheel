@@ -11,14 +11,47 @@
 #include <math.h>
 #include <stdio.h>
 
-enum { MOTO_STOPPED, MOTO_ACTIVE, MOTO_RATE_TEST, MOTO_MOTOR_TEST, MOTO_TILT, MOTO_IMU_WAIT };
+enum {
+    MOTO_STOPPED,
+    MOTO_ACTIVE,
+    MOTO_ROLL_RATE_TEST,
+    MOTO_ROLL_BAL_TEST,
+    MOTO_PITCH_RATE_TEST,
+    MOTO_PITCH_BAL_TEST,
+    MOTO_YAW_RATE_TEST,
+    MOTO_ROLL_YAW_TEST,
+    MOTO_MOTOR_TEST,
+    MOTO_TILT,
+    MOTO_IMU_WAIT
+};
 static int motor_test_left, motor_test_right;
 static float yaw_zero;
 static volatile uint8 state, start_requested, stop_requested, physical_stop;
 
+static uint8 mode_uses_roll(uint8 mode)
+{
+    return (uint8)(mode == MOTO_ACTIVE || mode == MOTO_ROLL_RATE_TEST ||
+                   mode == MOTO_ROLL_BAL_TEST || mode == MOTO_YAW_RATE_TEST ||
+                   mode == MOTO_ROLL_YAW_TEST);
+}
+
+static uint8 mode_uses_pitch(uint8 mode)
+{
+    return (uint8)(mode == MOTO_ACTIVE || mode == MOTO_PITCH_RATE_TEST ||
+                   mode == MOTO_PITCH_BAL_TEST);
+}
+
+static uint8 mode_is_rate_test(uint8 mode)
+{
+    return (uint8)(mode == MOTO_ROLL_RATE_TEST || mode == MOTO_PITCH_RATE_TEST);
+}
+
 static uint8 output_active(void)
 {
-    return state==MOTO_ACTIVE || state==MOTO_RATE_TEST || state==MOTO_MOTOR_TEST;
+    return (uint8)(state == MOTO_ACTIVE || state == MOTO_ROLL_RATE_TEST ||
+                   state == MOTO_ROLL_BAL_TEST || state == MOTO_PITCH_RATE_TEST ||
+                   state == MOTO_PITCH_BAL_TEST || state == MOTO_YAW_RATE_TEST ||
+                   state == MOTO_ROLL_YAW_TEST || state == MOTO_MOTOR_TEST);
 }
 enum { IMU_START_FAILED, IMU_CALIBRATING, IMU_WARMING, IMU_READY, IMU_FAILED };
 static volatile uint8 imu_phase;
@@ -126,15 +159,8 @@ void moto_encoder_tick_25ms(void)
 
 void moto_control_tick_2ms(void)
 {
-    const uint8 axis_mode = (uint8)moto_parameter[MP_AXIS];
-    const uint8 run_roll = (uint8)(axis_mode == 0u || axis_mode == 2u);
-    const uint8 run_pitch = (uint8)(axis_mode == 1u || axis_mode == 2u);
     const float roll_tilt = fabsf(moto_angle_delta_deg(att.roll, moto_parameter[MP_ROLL_ZERO]));
     const float pitch_tilt = fabsf(moto_angle_delta_deg(att.pitch, moto_parameter[MP_PITCH_ZERO]));
-    const uint8 roll_start_bad = (uint8)(run_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_START_TILT_DEG));
-    const uint8 pitch_start_bad = (uint8)(run_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_START_TILT_DEG));
-    const uint8 roll_run_bad = (uint8)(run_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_STOP_TILT_DEG));
-    const uint8 pitch_run_bad = (uint8)(run_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_STOP_TILT_DEG));
     const uint8 key_stop=(uint8)(output_active() && gpio_get_level(MOTO_KEY_STOP_PIN)==GPIO_LOW);
     if (key_stop) physical_stop=1;
     if (stop_requested || key_stop)
@@ -149,10 +175,14 @@ void moto_control_tick_2ms(void)
         start_requested=0;
         if (!output_active())
         {
+            const uint8 req_roll = mode_uses_roll(requested);
+            const uint8 req_pitch = mode_uses_pitch(requested);
+            const uint8 roll_bad = (uint8)(req_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_START_TILT_DEG));
+            const uint8 pitch_bad = (uint8)(req_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_START_TILT_DEG));
             if (requested==MOTO_MOTOR_TEST)
                 state=MOTO_MOTOR_TEST;
             else if (imu_phase != IMU_READY) stop_control(MOTO_IMU_WAIT);
-            else if (roll_start_bad || pitch_start_bad) stop_control(MOTO_TILT);
+            else if (roll_bad || pitch_bad) stop_control(MOTO_TILT);
             else
             {
                 moto_pid_reset();
@@ -173,6 +203,10 @@ void moto_control_tick_2ms(void)
         stop_control(MOTO_IMU_WAIT);
         return;
     }
+    const uint8 run_roll = mode_uses_roll(state);
+    const uint8 run_pitch = mode_uses_pitch(state);
+    const uint8 roll_run_bad = (uint8)(run_roll && (!isfinite(roll_tilt) || !isfinite(att.roll_rate) || roll_tilt > MOTO_STOP_TILT_DEG));
+    const uint8 pitch_run_bad = (uint8)(run_pitch && (!isfinite(pitch_tilt) || !isfinite(att.pitch_rate) || pitch_tilt > MOTO_STOP_TILT_DEG));
     if (roll_run_bad || pitch_run_bad)
     {
         stop_control(MOTO_TILT);
@@ -183,16 +217,20 @@ void moto_control_tick_2ms(void)
     if (run_roll)
     {
         const float yaw_err = att.yaw - yaw_zero;
-        const float roll_duty = state==MOTO_RATE_TEST ? moto_pid_rate_test_2ms(att.roll_rate)
-                                                      : moto_pid_balance_2ms(att.roll, att.roll_rate, yaw_err, att.yaw_rate);
+        const uint8 yaw_mode = (uint8)(state == MOTO_ROLL_YAW_TEST ? 2u :
+                                       state == MOTO_YAW_RATE_TEST ? 1u : 0u);
+        const float roll_duty = state == MOTO_ROLL_RATE_TEST
+            ? moto_pid_rate_test_2ms(att.roll_rate)
+            : moto_pid_balance_2ms(att.roll, att.roll_rate, yaw_err, att.yaw_rate, yaw_mode);
         /* PID uses target minus measured. On Roll, left tilt increases Roll,
          * and positive left / negative right moves the vehicle left. */
         differential = -roll_duty;
     }
     if (run_pitch)
     {
-        const float pitch_duty = state==MOTO_RATE_TEST ? moto_pid_pitch_rate_test_2ms(att.pitch_rate)
-                                                       : moto_pid_pitch_2ms(att.pitch, att.pitch_rate);
+        const float pitch_duty = state == MOTO_PITCH_RATE_TEST
+            ? moto_pid_pitch_rate_test_2ms(att.pitch_rate)
+            : moto_pid_pitch_2ms(att.pitch, att.pitch_rate);
         common = (moto_parameter[MP_P_DIR] != 0.0f) ? -pitch_duty : pitch_duty;
     }
     if (!isfinite(common) || !isfinite(differential))
@@ -208,7 +246,7 @@ void moto_status_snapshot(moto_status_t *out)
 {
     const uint32 irq=interrupt_global_disable();
     out->roll=att.roll; out->pitch=att.pitch; out->yaw=att.yaw;
-    out->roll_rate=att.roll_rate; out->pitch_rate=att.pitch_rate;
+    out->roll_rate=att.roll_rate; out->pitch_rate=att.pitch_rate; out->yaw_rate=att.yaw_rate;
     out->target_rate=moto_pid_target_rate();
     out->pitch_target_rate=moto_pid_pitch_target_rate();
     out->encoder_left=encoder_left; out->encoder_right=encoder_right;
@@ -217,13 +255,22 @@ void moto_status_snapshot(moto_status_t *out)
     out->dir_left=left_output.dir; out->dir_right=right_output.dir;
     out->active=output_active();
     out->motor_test=(uint8)(state==MOTO_MOTOR_TEST);
-    out->rate_test=(uint8)(state==MOTO_RATE_TEST);
+    out->rate_test=mode_is_rate_test(state);
+    out->roll_on=mode_uses_roll(state);
+    out->pitch_on=mode_uses_pitch(state);
     out->ready=(uint8)(imu_phase==IMU_READY);
     out->imu_bits=(uint8)((imu_phase!=IMU_START_FAILED ? 1u : 0u) |
         (imu_calib_state()==IMU_CALIB_OK ? 2u : 0u) | (!imu_link_lost() ? 4u : 0u));
     out->att_bits=(uint8)((attitude_converged() ? 1u : 0u) | (attitude_diverged() ? 2u : 0u));
-    out->state=out->motor_test ? "PWM TEST" : state==MOTO_RATE_TEST ? "RATE TEST" :
-               out->active ? "RUNNING" : state==MOTO_TILT ? "TILT STOP" : "STOPPED";
+    out->state=out->motor_test ? "PWM TEST" :
+               state==MOTO_ROLL_RATE_TEST ? "ROLL RATE" :
+               state==MOTO_ROLL_BAL_TEST ? "ROLL BAL" :
+               state==MOTO_PITCH_RATE_TEST ? "PITCH RATE" :
+               state==MOTO_PITCH_BAL_TEST ? "PITCH BAL" :
+               state==MOTO_YAW_RATE_TEST ? "YAW RATE" :
+               state==MOTO_ROLL_YAW_TEST ? "ROLL+YAW" :
+               state==MOTO_ACTIVE ? "DUAL R+P" :
+               state==MOTO_TILT ? "TILT STOP" : "STOPPED";
     out->imu_state=imu_phase==IMU_READY ? "READY" : imu_phase==IMU_WARMING ? "WARMUP" :
                    imu_phase==IMU_CALIBRATING ? "CAL / KEEP STILL" :
                    imu_phase==IMU_START_FAILED ? "INIT FAIL" : "FAULT";
@@ -251,9 +298,34 @@ uint8 moto_start_request(void)
     return request_balance(MOTO_ACTIVE);
 }
 
-uint8 moto_rate_test_request(void)
+uint8 moto_roll_rate_test_request(void)
 {
-    return request_balance(MOTO_RATE_TEST);
+    return request_balance(MOTO_ROLL_RATE_TEST);
+}
+
+uint8 moto_roll_balance_test_request(void)
+{
+    return request_balance(MOTO_ROLL_BAL_TEST);
+}
+
+uint8 moto_pitch_rate_test_request(void)
+{
+    return request_balance(MOTO_PITCH_RATE_TEST);
+}
+
+uint8 moto_pitch_balance_test_request(void)
+{
+    return request_balance(MOTO_PITCH_BAL_TEST);
+}
+
+uint8 moto_yaw_rate_test_request(void)
+{
+    return request_balance(MOTO_YAW_RATE_TEST);
+}
+
+uint8 moto_roll_yaw_test_request(void)
+{
+    return request_balance(MOTO_ROLL_YAW_TEST);
 }
 
 uint8 moto_motor_test_request(int left_pwm,int right_pwm)

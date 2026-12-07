@@ -51,18 +51,22 @@ static float rate_pid_step(moto_axis_pid_t *axis, float requested_rate, float ra
     return axis->rate_duty;
 }
 
-float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, float yaw_rate_dps)
+float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, float yaw_rate_dps, unsigned char yaw_mode)
 {
     if (roll_pid.angle_divider == 0u)
     {
         /* Positive differential output (left > 0, right < 0) increases Yaw on
          * this vehicle, so positive Yaw gains lean target Roll negative when
-         * yaw_rate / yaw_err > 0 to brake and return to yaw_zero. */
-        yaw_rate_filt += 0.25f * (yaw_rate_dps - yaw_rate_filt);
-        const float yaw_offset = clamp_symmetric(
-            -(moto_parameter[MP_YAW_RATE_K] * yaw_rate_filt +
-              moto_parameter[MP_YAW_ANG_K] * yaw_err_deg),
-            MOTO_YAW_LEAN_LIMIT);
+         * yaw_rate / yaw_err > 0 to brake and return to yaw_zero.
+         * Disabled by default (yaw_mode == 0). */
+        float yaw_offset = 0.0f;
+        if (yaw_mode != 0u)
+        {
+            yaw_rate_filt += 0.25f * (yaw_rate_dps - yaw_rate_filt);
+            const float yaw_term = moto_parameter[MP_YAW_RATE_K] * yaw_rate_filt +
+                                   (yaw_mode >= 2u ? moto_parameter[MP_YAW_ANG_K] * yaw_err_deg : 0.0f);
+            yaw_offset = clamp_symmetric(-yaw_term, MOTO_YAW_LEAN_LIMIT);
+        }
         const float target_angle = moto_angle_delta_deg(
             moto_parameter[MP_ROLL_ZERO] + yaw_offset, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, angle_deg);

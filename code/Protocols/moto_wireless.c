@@ -96,11 +96,10 @@ static uint8 param_dangerous(const moto_parameter_desc *d)
 static uint32 current_pid_mask(const moto_status_t *s)
 {
     if (s->motor_test) return 0u;
-    const uint8 axis = (uint8)moto_parameter[MP_AXIS];
     uint32 mask = 0u;
-    if (axis == 0u || axis == 2u)
+    if (s->roll_on || !s->active)
         mask |= s->rate_test ? 0x00000007u : 0x0000003Fu; /* r_rate_* (+ r_angle_*) */
-    if (axis == 1u || axis == 2u)
+    if (s->pitch_on || !s->active)
         mask |= s->rate_test ? 0x00000E00u : 0x00007E00u; /* p_rate_* (+ p_angle_*) */
     return mask;
 }
@@ -269,7 +268,7 @@ static void execute(char *line, uint32 now)
              (count == 4u && !strcmp(field[0], "set")))
     {
         unsigned i;
-        if (!strcmp(field[2], "bal_zero")) i = moto_active_zero_id();
+        if (!strcmp(field[2], "bal_zero")) i = MP_ROLL_ZERO;
         else
         {
             for (i = 0; i < MP_COUNT; ++i)
