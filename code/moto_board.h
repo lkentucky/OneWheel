@@ -19,10 +19,12 @@
 #define MOTO_LEFT_ENC_SIGN   (-1)
 #define MOTO_RIGHT_ENC_SIGN  (+1)
 
-#define MOTO_KEY_PAGE_PIN    P20_6        /* S3/K1 */
-#define MOTO_KEY_START_PIN   P20_7        /* S4/K2 */
-#define MOTO_KEY_STOP_PIN    P11_2        /* S5/K3 */
-#define MOTO_KEY_GATE_PIN    P11_3        /* S6/K4 */
+/* Reversed key mapping for 180-deg rotated display:
+ * Up=K4(P11_3), Down=K3(P11_2), OK/Stop=K2(P20_7), Back=K1(P20_6). */
+#define MOTO_KEY_PAGE_PIN    P11_3        /* S6/K4 */
+#define MOTO_KEY_START_PIN   P11_2        /* S5/K3 */
+#define MOTO_KEY_STOP_PIN    P20_7        /* S4/K2 */
+#define MOTO_KEY_GATE_PIN    P20_6        /* S3/K1 */
 #define MOTO_LCD_TYPE        IPS200_TYPE_SPI
 
 #define MOTO_GATE_UP_ADC     ADC0_CH0_A0  /* P7.1 -> OPA_MOD1 IN1 */
@@ -30,7 +32,7 @@
 #define MOTO_GATE_PLUS_ADC   ADC0_CH2_A2  /* P7.4 -> IN3 */
 #define MOTO_GATE_MINUS_ADC  ADC0_CH3_A3  /* P7.6 -> IN4 */
 
-/* Flat-mounted IMU660RB (+Z up) yaw direction and HITSZ balance seed. */
+/* Rear-wheel upright IMU660RB (-Y up when dir=-1) mapping and balance seed. */
 #define MOTO_IMU_FORWARD_DIR (-1)
 #define MOTO_BALANCE_USE_PITCH 0
 #define MOTO_BALANCE_ZERO_DEG 0.8f

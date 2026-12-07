@@ -328,15 +328,15 @@ static void draw(uint32 now,uint8 redraw)
     {
         (void)snprintf(line,sizeof(line),"Step %.3g  (RAM)",(double)parameter_step(editing));
         show_line(UI_STATUS_Y,line,RGB565_YELLOW);
-        show_line(UI_FOOTER_Y,"K1/2 +/-  K3 Step  K4 Back",RGB565_GRAY);
+        show_line(UI_FOOTER_Y,"K4/3 +/-  K2 Step  K1 Back",RGB565_GRAY);
     }
     else
     {
-        if (confirm) show_line(UI_STATUS_Y,"K3 again to confirm",RGB565_YELLOW);
+        if (confirm) show_line(UI_STATUS_Y,"K2 again to confirm",RGB565_YELLOW);
         else if (notice && now-notice_ms<3000u) show_line(UI_STATUS_Y,notice,RGB565_YELLOW);
         else if (zero_pending) show_line(UI_STATUS_Y,"Keep still: sampling zero",RGB565_YELLOW);
         else show_line(UI_STATUS_Y,"",RGB565_WHITE);
-        const char *keys=s.active?"K3 / K4 Stop":page->sons?"K1 Up K2 Dn K3 OK K4 Back":"K4 Back";
+        const char *keys=s.active?"K2 / K1 Stop":page->sons?"K4 Up K3 Dn K2 OK K1 Back":"K1 Back";
         show_line(UI_FOOTER_Y,keys,RGB565_GRAY);
     }
 }
