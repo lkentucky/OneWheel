@@ -339,6 +339,7 @@ static void draw(uint32 now,uint8 redraw)
         if (confirm) show_line(UI_STATUS_Y,"K2 again to confirm",RGB565_YELLOW);
         else if (notice && now-notice_ms<3000u) show_line(UI_STATUS_Y,notice,RGB565_YELLOW);
         else if (zero_pending) show_line(UI_STATUS_Y,"Keep still: sampling zero",RGB565_YELLOW);
+        else if (moto_imu_initializing()) show_line(UI_STATUS_Y,"IMU INIT... KEEP STILL",RGB565_YELLOW);
         else show_line(UI_STATUS_Y,"",RGB565_WHITE);
         const char *keys=s.active?"K2 / K1 Stop":page->sons?"K4 Up K3 Dn K2 OK K1 Back":"K1 Back";
         show_line(UI_FOOTER_Y,keys,RGB565_GRAY);
@@ -348,6 +349,15 @@ static void draw(uint32 now,uint8 redraw)
 static void message(const char *text,uint32 now)
 {
     notice=text; notice_ms=now; dirty=1;
+}
+
+static void start_test(uint8 ok,const char *ok_msg,uint32 now)
+{
+    if (ok) { message(ok_msg,now); return; }
+    const uint8 st=moto_ensure_imu_init();
+    if (st==2u) message("IMU RE-INIT... KEEP STILL",now);
+    else if (st==1u) message("IMU INIT... KEEP STILL",now);
+    else message("IMU INIT FAIL",now);
 }
 
 static void run_action(uint8 id,uint32 now)
@@ -360,25 +370,25 @@ static void run_action(uint8 id,uint32 now)
     switch (id)
     {
     case ACT_BALANCE:
-        message(moto_start_request()?"DUAL R+P REQUESTED":"IMU NOT READY",now);
+        start_test(moto_start_request(),"DUAL R+P REQUESTED",now);
         break;
     case ACT_ROLL_RATE:
-        message(moto_roll_rate_test_request()?"ROLL RATE REQUESTED":"IMU NOT READY",now);
+        start_test(moto_roll_rate_test_request(),"ROLL RATE REQUESTED",now);
         break;
     case ACT_ROLL_BAL:
-        message(moto_roll_balance_test_request()?"ROLL BAL REQUESTED":"IMU NOT READY",now);
+        start_test(moto_roll_balance_test_request(),"ROLL BAL REQUESTED",now);
         break;
     case ACT_PITCH_RATE:
-        message(moto_pitch_rate_test_request()?"PITCH RATE REQUESTED":"IMU NOT READY",now);
+        start_test(moto_pitch_rate_test_request(),"PITCH RATE REQUESTED",now);
         break;
     case ACT_PITCH_BAL:
-        message(moto_pitch_balance_test_request()?"PITCH BAL REQUESTED":"IMU NOT READY",now);
+        start_test(moto_pitch_balance_test_request(),"PITCH BAL REQUESTED",now);
         break;
     case ACT_YAW_RATE:
-        message(moto_yaw_rate_test_request()?"YAW RATE REQUESTED":"IMU NOT READY",now);
+        start_test(moto_yaw_rate_test_request(),"YAW RATE REQUESTED",now);
         break;
     case ACT_ROLL_YAW:
-        message(moto_roll_yaw_test_request()?"ROLL+YAW REQUESTED":"IMU NOT READY",now);
+        start_test(moto_roll_yaw_test_request(),"ROLL+YAW REQUESTED",now);
         break;
     case ACT_MOTOR_LEFT:
     case ACT_MOTOR_RIGHT:

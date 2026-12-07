@@ -369,6 +369,18 @@ uint8 moto_recalibrate_imu(void)
     return 1;
 }
 
+uint8 moto_imu_initializing(void)
+{
+    return (uint8)(imu_phase==IMU_CALIBRATING || imu_phase==IMU_WARMING);
+}
+
+uint8 moto_ensure_imu_init(void)
+{
+    if (imu_phase==IMU_READY || imu_phase==IMU_CALIBRATING || imu_phase==IMU_WARMING)
+        return 1u;
+    return moto_recalibrate_imu() ? 2u : 0u;
+}
+
 uint8 moto_save_parameters(void)
 {
     if (!moto_stopped()) return 0;

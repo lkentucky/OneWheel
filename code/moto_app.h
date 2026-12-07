@@ -33,5 +33,7 @@ uint8 moto_motor_test_request(int left_pwm,int right_pwm);
 void moto_stop_request(void);
 uint8 moto_take_stop_key(void);
 uint8 moto_recalibrate_imu(void);
+uint8 moto_imu_initializing(void);
+uint8 moto_ensure_imu_init(void);
 uint8 moto_save_parameters(void);
 #endif
