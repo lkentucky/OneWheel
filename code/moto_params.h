@@ -9,6 +9,7 @@ typedef enum {
     MP_YAW_RATE_K, MP_YAW_ANG_K,
     MP_P_RATE_KP, MP_P_RATE_KI, MP_P_RATE_KD, MP_P_PWM_LIMIT,
     MP_P_ANGLE_KP, MP_P_ANGLE_KD, MP_P_ANGLE_KI, MP_P_DIR,
+    MP_R_VEL_KP, MP_R_VEL_KI, MP_P_VEL_KP, MP_P_VEL_KI,
     MP_COUNT
 } moto_parameter_id;
 

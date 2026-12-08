@@ -73,19 +73,13 @@ static void drive_channel(pwm_channel_enum pwm, gpio_pin_enum dir, motor_output_
         out->pwm_off = 1;
         return;
     }
-    const uint8 next_dir = value < 0.0f;
+    const uint8 next_dir = (uint8)(value < 0.0f);
     if (next_dir != out->dir)
     {
-        if (!out->pwm_off)
-        {
-            pwm_set_duty(pwm, 0);
-            out->duty = 0;
-            out->pwm_off = 1;
-            return;
-        }
+        /* DRV8701E provides hardware dead-time; switch direction immediately
+         * to avoid 4 ms zero-crossing phase lag. */
         gpio_set_level(dir, next_dir);
         out->dir = next_dir;
-        return;
     }
     const float duty = fabsf(value);
     out->pwm_off = 0;
@@ -155,6 +149,13 @@ void moto_encoder_tick_25ms(void)
     encoder_clear_count(MOTO_LEFT_ENC);
     encoder_clear_count(MOTO_RIGHT_ENC);
 
+    const float speed_l = (float)(encoder_left * 40);
+    const float speed_r = (float)(encoder_right * 40);
+    const uint8 cur = state;
+    const uint8 roll_bal = (uint8)(mode_uses_roll(cur) && !mode_is_rate_test(cur));
+    const uint8 pitch_bal = (uint8)(mode_uses_pitch(cur) && !mode_is_rate_test(cur));
+    moto_pid_velocity_25ms(0.5f * (speed_l - speed_r), 0.5f * (speed_l + speed_r),
+                           roll_bal, pitch_bal);
 }
 
 void moto_control_tick_2ms(void)

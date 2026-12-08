@@ -59,6 +59,13 @@
 #define MOTO_P_ANGLE_KI       0.0f
 #define MOTO_P_DIR_INVERT     0.0f
 
+#define MOTO_R_VEL_KP         0.0f
+#define MOTO_R_VEL_KI         0.0f
+#define MOTO_P_VEL_KP         0.0f
+#define MOTO_P_VEL_KI         0.0f
+#define MOTO_VEL_LEAN_LIMIT   5.0f
+#define MOTO_VEL_I_LIMIT      2000.0f
+
 #define MOTO_START_TILT_DEG  12.0f
 #define MOTO_STOP_TILT_DEG   35.0f
 #endif

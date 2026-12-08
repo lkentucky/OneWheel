@@ -580,18 +580,30 @@
       "description": "Roll measured-rate notch, 1 kHz sampling. dB=0 bypasses; positive depth is not supported. Defaults transcribed from user vehicle photo, 2026-11-09."
     },
     "p_vel_kp": {
-      "label": "俯仰速度环 KP",
+      "label": "Pitch 速度外环 KP",
       "step": 0.001,
       "decimals": 4,
-      "default": 0.06,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "default": 0.0,
+      "description": "抑制前后溜车，默认 0；自动匹配 Pitch Dir 方向",
+      "group": "Pitch",
+      "unit": "",
+      "min": -0.5,
+      "max": 0.5,
+      "sort_order": 47,
+      "runtime_writable": true
     },
     "p_vel_ki": {
-      "label": "俯仰速度环 KI",
+      "label": "Pitch 速度外环 KI",
       "step": 0.001,
       "decimals": 4,
-      "default": 0.002,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "default": 0.0,
+      "description": "吸收前后静态零点偏差",
+      "group": "Pitch",
+      "unit": "",
+      "min": -0.5,
+      "max": 0.5,
+      "sort_order": 48,
+      "runtime_writable": true
     },
     "p_vel_kd": {
       "label": "俯仰速度环 KD",
@@ -1044,6 +1056,30 @@
         "0": "正向 (+1)",
         "1": "反向 (-1)"
       }
+    },
+    "r_vel_kp": {
+      "label": "Roll 速度外环 KP",
+      "group": "Angle",
+      "unit": "",
+      "step": 0.001,
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0,
+      "sort_order": 25,
+      "runtime_writable": true,
+      "description": "抑制左右溜车，默认 0；先从 0.002 起步微调"
+    },
+    "r_vel_ki": {
+      "label": "Roll 速度外环 KI",
+      "group": "Angle",
+      "unit": "",
+      "step": 0.001,
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0,
+      "sort_order": 26,
+      "runtime_writable": true,
+      "description": "吸收静态零点偏差，先调好 KP 再加极小 KI"
     }
   },
   "parameter_groups": [
@@ -1624,7 +1660,9 @@
     "y_rate_kd": 20,
     "y_angle_kp": 21,
     "y_angle_ki": 22,
-    "y_angle_kd": 23
+    "y_angle_kd": 23,
+    "r_vel_kp": 6,
+    "r_vel_ki": 7
   },
   "dashboards": [
     "att_roll",

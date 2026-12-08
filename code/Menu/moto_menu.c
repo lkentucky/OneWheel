@@ -132,6 +132,8 @@ void moto_menu_init(void)
     Menu_Item *roll_pid=folder(pid,"Roll",PAGE_ROLL_PID);
     for (unsigned i=MP_RATE_KP;i<=MP_PWM_LIMIT;++i) item_param(roll_pid,i);
     for (unsigned i=MP_ANGLE_KP;i<=MP_ANGLE_BREAK;++i) item_param(roll_pid,i);
+    item_param(roll_pid,MP_R_VEL_KP);
+    item_param(roll_pid,MP_R_VEL_KI);
     action(roll_pid,"Rate Test",ACT_ROLL_RATE);
     action(roll_pid,"Balance Test",ACT_ROLL_BAL);
     action(roll_pid,"Dual Balance",ACT_BALANCE);
@@ -140,6 +142,8 @@ void moto_menu_init(void)
 
     Menu_Item *pitch_pid=folder(pid,"Pitch",PAGE_PITCH_PID);
     for (unsigned i=MP_P_RATE_KP;i<=MP_P_DIR;++i) item_param(pitch_pid,i);
+    item_param(pitch_pid,MP_P_VEL_KP);
+    item_param(pitch_pid,MP_P_VEL_KI);
     action(pitch_pid,"Rate Test",ACT_PITCH_RATE);
     action(pitch_pid,"Balance Test",ACT_PITCH_BAL);
     action(pitch_pid,"Dual Balance",ACT_BALANCE);

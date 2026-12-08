@@ -79,12 +79,16 @@ static int pid_mask_bit(const char *name)
     if (!strcmp(name, "r_angle_kp")) return 3;
     if (!strcmp(name, "r_angle_ki")) return 4;
     if (!strcmp(name, "r_angle_kd")) return 5;
+    if (!strcmp(name, "r_vel_kp")) return 6;
+    if (!strcmp(name, "r_vel_ki")) return 7;
     if (!strcmp(name, "p_rate_kp")) return 9;
     if (!strcmp(name, "p_rate_ki")) return 10;
     if (!strcmp(name, "p_rate_kd")) return 11;
     if (!strcmp(name, "p_angle_kp")) return 12;
     if (!strcmp(name, "p_angle_ki")) return 13;
     if (!strcmp(name, "p_angle_kd")) return 14;
+    if (!strcmp(name, "p_vel_kp")) return 15;
+    if (!strcmp(name, "p_vel_ki")) return 16;
     return -1;
 }
 
@@ -98,9 +102,9 @@ static uint32 current_pid_mask(const moto_status_t *s)
     if (s->motor_test) return 0u;
     uint32 mask = 0u;
     if (s->roll_on || !s->active)
-        mask |= s->rate_test ? 0x00000007u : 0x0000003Fu; /* r_rate_* (+ r_angle_*) */
+        mask |= s->rate_test ? 0x00000007u : 0x000000FFu; /* r_rate_* (+ r_angle_* + r_vel_*) */
     if (s->pitch_on || !s->active)
-        mask |= s->rate_test ? 0x00000E00u : 0x00007E00u; /* p_rate_* (+ p_angle_*) */
+        mask |= s->rate_test ? 0x00000E00u : 0x0001FE00u; /* p_rate_* (+ p_angle_* + p_vel_*) */
     return mask;
 }
 

@@ -16,6 +16,8 @@ typedef struct {
 
 static moto_axis_pid_t roll_pid, pitch_pid;
 static float yaw_rate_filt;
+static float roll_vel_filt, roll_vel_i, pitch_vel_filt, pitch_vel_i;
+static volatile float roll_vel_offset, pitch_vel_offset;
 
 static float clamp_symmetric(float value, float limit)
 {
@@ -36,6 +38,53 @@ void moto_pid_reset(void)
     reset_axis(&roll_pid);
     reset_axis(&pitch_pid);
     yaw_rate_filt = 0.0f;
+    roll_vel_filt = roll_vel_i = 0.0f;
+    pitch_vel_filt = pitch_vel_i = 0.0f;
+    roll_vel_offset = pitch_vel_offset = 0.0f;
+}
+
+void moto_pid_velocity_25ms(float roll_vel_cps, float pitch_vel_cps,
+                            unsigned char roll_bal_active, unsigned char pitch_bal_active)
+{
+    roll_vel_filt += 0.25f * (roll_vel_cps - roll_vel_filt);
+    pitch_vel_filt += 0.25f * (pitch_vel_cps - pitch_vel_filt);
+
+    if (roll_bal_active)
+    {
+        if (moto_parameter[MP_R_VEL_KI] != 0.0f)
+            roll_vel_i = clamp_symmetric(roll_vel_i + roll_vel_filt * 0.025f, MOTO_VEL_I_LIMIT);
+        else
+            roll_vel_i = 0.0f;
+        /* Positive v_roll (L>0, R<0) means drifting left; positive gain leans target Roll negative (right) to brake. */
+        roll_vel_offset = clamp_symmetric(
+            -(moto_parameter[MP_R_VEL_KP] * roll_vel_filt +
+              moto_parameter[MP_R_VEL_KI] * roll_vel_i),
+            MOTO_VEL_LEAN_LIMIT);
+    }
+    else
+    {
+        roll_vel_i = 0.0f;
+        roll_vel_offset = 0.0f;
+    }
+
+    if (pitch_bal_active)
+    {
+        if (moto_parameter[MP_P_VEL_KI] != 0.0f)
+            pitch_vel_i = clamp_symmetric(pitch_vel_i + pitch_vel_filt * 0.025f, MOTO_VEL_I_LIMIT);
+        else
+            pitch_vel_i = 0.0f;
+        /* Match MP_P_DIR polarity automatically so positive P Vel KP/KI always opposes drift. */
+        const float pitch_dir_sign = (moto_parameter[MP_P_DIR] != 0.0f) ? -1.0f : 1.0f;
+        pitch_vel_offset = clamp_symmetric(
+            pitch_dir_sign * (moto_parameter[MP_P_VEL_KP] * pitch_vel_filt +
+                              moto_parameter[MP_P_VEL_KI] * pitch_vel_i),
+            MOTO_VEL_LEAN_LIMIT);
+    }
+    else
+    {
+        pitch_vel_i = 0.0f;
+        pitch_vel_offset = 0.0f;
+    }
 }
 
 static float rate_pid_step(moto_axis_pid_t *axis, float requested_rate, float rate_dps,
@@ -68,7 +117,7 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, f
             yaw_offset = clamp_symmetric(-yaw_term, MOTO_YAW_LEAN_LIMIT);
         }
         const float target_angle = moto_angle_delta_deg(
-            moto_parameter[MP_ROLL_ZERO] + yaw_offset, 0.0f);
+            moto_parameter[MP_ROLL_ZERO] + roll_vel_offset + yaw_offset, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, angle_deg);
         const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
         roll_pid.angle_integral = clamp_symmetric(roll_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
@@ -88,7 +137,8 @@ float moto_pid_pitch_2ms(float pitch_deg, float pitch_rate_dps)
 {
     if (pitch_pid.angle_divider == 0u)
     {
-        const float target_angle = moto_angle_delta_deg(moto_parameter[MP_PITCH_ZERO], 0.0f);
+        const float target_angle = moto_angle_delta_deg(
+            moto_parameter[MP_PITCH_ZERO] + pitch_vel_offset, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, pitch_deg);
         pitch_pid.angle_integral = clamp_symmetric(pitch_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
         pitch_pid.target_rate = moto_parameter[MP_P_ANGLE_KP] * error +

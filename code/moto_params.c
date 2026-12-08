@@ -26,6 +26,10 @@ const moto_parameter_desc moto_parameter_table[MP_COUNT] = {
     {"p_angle_kd",      "P Angle KD",     "Pitch", MOTO_P_ANGLE_KD, 0, 200, 1, 0},
     {"p_angle_ki",      "P Angle KI",     "Pitch", MOTO_P_ANGLE_KI, 0, 10, .01f, 0},
     {"p_dir",           "Pitch Dir",      "Pitch", MOTO_P_DIR_INVERT, 0, 1, 1, 1},
+    {"r_vel_kp",        "R Vel KP",       "Angle", MOTO_R_VEL_KP, -0.5f, 0.5f, .001f, 0},
+    {"r_vel_ki",        "R Vel KI",       "Angle", MOTO_R_VEL_KI, -0.5f, 0.5f, .001f, 0},
+    {"p_vel_kp",        "P Vel KP",       "Pitch", MOTO_P_VEL_KP, -0.5f, 0.5f, .001f, 0},
+    {"p_vel_ki",        "P Vel KI",       "Pitch", MOTO_P_VEL_KI, -0.5f, 0.5f, .001f, 0},
 };
 float moto_parameter[MP_COUNT];
 static float stored[MP_COUNT];
@@ -33,7 +37,9 @@ static uint8 has_saved;
 static uint32 parameter_revision;
 
 #define RECORD_MAGIC 0x4d323642u
-#define RECORD_VERSION 6u
+#define RECORD_VERSION 7u
+#define LEGACY_V6_VERSION 6u
+#define LEGACY_V6_PARAM_COUNT 21u
 #define LEGACY_V5_VERSION 5u
 #define LEGACY_V5_PARAM_COUNT 22u
 #define LEGACY_V4_VERSION 4u
@@ -46,7 +52,7 @@ static uint32 parameter_revision;
 #define LEGACY_V1_PARAM_COUNT 11u
 #define PAGE_A 7u
 #define PAGE_B 8u
-#define RECORD_WORDS (LEGACY_V5_PARAM_COUNT+4u)
+#define RECORD_WORDS (MP_COUNT+4u)
 
 static uint8 valid(unsigned id, float v)
 {
@@ -81,6 +87,7 @@ static uint8 read_record(unsigned page,uint32 *words)
     unsigned params;
     uint8 has_axis_slot=0;
     if (words[1]==RECORD_VERSION) params=MP_COUNT;
+    else if (words[1]==LEGACY_V6_VERSION) params=LEGACY_V6_PARAM_COUNT;
     else if (words[1]==LEGACY_V5_VERSION) { params=LEGACY_V5_PARAM_COUNT; has_axis_slot=1; }
     else if (words[1]==LEGACY_V4_VERSION) { params=LEGACY_V4_PARAM_COUNT; has_axis_slot=1; }
     else if (words[1]==LEGACY_V3_VERSION) { params=LEGACY_V3_PARAM_COUNT; has_axis_slot=1; }
@@ -160,6 +167,8 @@ uint8 moto_params_load(void)
         memcpy(stored,words+4,(LEGACY_V4_PARAM_COUNT-1u)*sizeof(stored[0]));
     else if (words[1]==LEGACY_V5_VERSION)
         memcpy(stored,words+4,(LEGACY_V5_PARAM_COUNT-1u)*sizeof(stored[0]));
+    else if (words[1]==LEGACY_V6_VERSION)
+        memcpy(stored,words+3,LEGACY_V6_PARAM_COUNT*sizeof(stored[0]));
     else memcpy(stored,words+3,sizeof(stored));
     memcpy(moto_parameter,stored,sizeof(stored));
     ++parameter_revision;
