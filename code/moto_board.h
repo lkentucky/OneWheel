@@ -65,6 +65,8 @@
 #define MOTO_P_VEL_KI         0.0f
 #define MOTO_VEL_LEAN_LIMIT   5.0f
 #define MOTO_VEL_I_LIMIT      2000.0f
+#define MOTO_VEL_MAX_STEP_CPS 320.0f   /* Max plausible velocity change per 25 ms (8 cnt/25ms) */
+#define MOTO_VEL_MAX_CPS      1600.0f  /* Absolute velocity sanity cap (40 cnt/25ms) */
 
 #define MOTO_START_TILT_DEG  12.0f
 #define MOTO_STOP_TILT_DEG   35.0f

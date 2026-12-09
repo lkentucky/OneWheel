@@ -14,9 +14,17 @@ typedef struct {
     uint8_t angle_divider;
 } moto_axis_pid_t;
 
+typedef struct {
+    float h0;       /* Raw sample k-1 (cnt/s) */
+    float h1;       /* Raw sample k-2 (cnt/s) */
+    float clean;    /* Post-median, slew-limited sample (cnt/s) */
+    float filt;     /* First-order LPF velocity (cnt/s) */
+    float integral; /* Velocity outer-loop integral */
+} moto_vel_axis_t;
+
 static moto_axis_pid_t roll_pid, pitch_pid;
 static float yaw_rate_filt;
-static float roll_vel_filt, roll_vel_i, pitch_vel_filt, pitch_vel_i;
+static moto_vel_axis_t roll_vel, pitch_vel;
 static volatile float roll_vel_offset, pitch_vel_offset;
 
 static float clamp_symmetric(float value, float limit)
@@ -24,6 +32,33 @@ static float clamp_symmetric(float value, float limit)
     if (value > limit) return limit;
     if (value < -limit) return -limit;
     return value;
+}
+
+static float median3(float a, float b, float c)
+{
+    if (a > b) { const float t = a; a = b; b = t; }
+    if (b > c) { const float t = b; b = c; c = t; }
+    if (a > b) { const float t = a; a = b; b = t; }
+    return b;
+}
+
+static void reset_vel_axis(moto_vel_axis_t *v)
+{
+    v->h0 = v->h1 = v->clean = v->filt = v->integral = 0.0f;
+}
+
+static float filter_vel_25ms(moto_vel_axis_t *v, float raw_cps)
+{
+    if (!isfinite(raw_cps)) raw_cps = v->clean;
+    /* 3-point median eliminates isolated 1-tick EMI/edge-chatter spikes completely. */
+    const float med = median3(raw_cps, v->h0, v->h1);
+    v->h1 = v->h0;
+    v->h0 = raw_cps;
+    /* Slew-rate & sanity cap protect against rare multi-tick bursts. */
+    const float step = clamp_symmetric(med - v->clean, MOTO_VEL_MAX_STEP_CPS);
+    v->clean = clamp_symmetric(v->clean + step, MOTO_VEL_MAX_CPS);
+    v->filt += 0.25f * (v->clean - v->filt);
+    return v->filt;
 }
 
 static void reset_axis(moto_axis_pid_t *axis)
@@ -38,51 +73,51 @@ void moto_pid_reset(void)
     reset_axis(&roll_pid);
     reset_axis(&pitch_pid);
     yaw_rate_filt = 0.0f;
-    roll_vel_filt = roll_vel_i = 0.0f;
-    pitch_vel_filt = pitch_vel_i = 0.0f;
+    reset_vel_axis(&roll_vel);
+    reset_vel_axis(&pitch_vel);
     roll_vel_offset = pitch_vel_offset = 0.0f;
 }
 
 void moto_pid_velocity_25ms(float roll_vel_cps, float pitch_vel_cps,
                             unsigned char roll_bal_active, unsigned char pitch_bal_active)
 {
-    roll_vel_filt += 0.25f * (roll_vel_cps - roll_vel_filt);
-    pitch_vel_filt += 0.25f * (pitch_vel_cps - pitch_vel_filt);
+    const float r_filt = filter_vel_25ms(&roll_vel, roll_vel_cps);
+    const float p_filt = filter_vel_25ms(&pitch_vel, pitch_vel_cps);
 
     if (roll_bal_active)
     {
         if (moto_parameter[MP_R_VEL_KI] != 0.0f)
-            roll_vel_i = clamp_symmetric(roll_vel_i + roll_vel_filt * 0.025f, MOTO_VEL_I_LIMIT);
+            roll_vel.integral = clamp_symmetric(roll_vel.integral + r_filt * 0.025f, MOTO_VEL_I_LIMIT);
         else
-            roll_vel_i = 0.0f;
+            roll_vel.integral = 0.0f;
         /* Positive v_roll (L>0, R<0) means drifting left; positive gain leans target Roll negative (right) to brake. */
         roll_vel_offset = clamp_symmetric(
-            -(moto_parameter[MP_R_VEL_KP] * roll_vel_filt +
-              moto_parameter[MP_R_VEL_KI] * roll_vel_i),
+            -(moto_parameter[MP_R_VEL_KP] * r_filt +
+              moto_parameter[MP_R_VEL_KI] * roll_vel.integral),
             MOTO_VEL_LEAN_LIMIT);
     }
     else
     {
-        roll_vel_i = 0.0f;
+        roll_vel.integral = 0.0f;
         roll_vel_offset = 0.0f;
     }
 
     if (pitch_bal_active)
     {
         if (moto_parameter[MP_P_VEL_KI] != 0.0f)
-            pitch_vel_i = clamp_symmetric(pitch_vel_i + pitch_vel_filt * 0.025f, MOTO_VEL_I_LIMIT);
+            pitch_vel.integral = clamp_symmetric(pitch_vel.integral + p_filt * 0.025f, MOTO_VEL_I_LIMIT);
         else
-            pitch_vel_i = 0.0f;
+            pitch_vel.integral = 0.0f;
         /* Match MP_P_DIR polarity automatically so positive P Vel KP/KI always opposes drift. */
         const float pitch_dir_sign = (moto_parameter[MP_P_DIR] != 0.0f) ? -1.0f : 1.0f;
         pitch_vel_offset = clamp_symmetric(
-            pitch_dir_sign * (moto_parameter[MP_P_VEL_KP] * pitch_vel_filt +
-                              moto_parameter[MP_P_VEL_KI] * pitch_vel_i),
+            pitch_dir_sign * (moto_parameter[MP_P_VEL_KP] * p_filt +
+                              moto_parameter[MP_P_VEL_KI] * pitch_vel.integral),
             MOTO_VEL_LEAN_LIMIT);
     }
     else
     {
-        pitch_vel_i = 0.0f;
+        pitch_vel.integral = 0.0f;
         pitch_vel_offset = 0.0f;
     }
 }
