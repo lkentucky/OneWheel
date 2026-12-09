@@ -213,6 +213,35 @@ class DeviceProfile:
         configured = self.channels.get(tag, [])
         return [configured[i]["name"] if i < len(configured) else f"{tag}.ch{i}" for i in range(count)]
 
+    def channel_definitions(self, include_hidden=False):
+        items = {}
+        for values in self.channels.values():
+            for ch in values:
+                if include_hidden or not ch.get("hidden"):
+                    items[ch["name"]] = dict(ch)
+        for name, meta in self.data.get("derived_channel_meta", {}).items():
+            items.setdefault(name, {"name": name, "label": meta.get("label", name), "unit": meta.get("unit", "")})
+        for key in set(self.data.get("status_bits", {})) | set(self.data.get("derived_channels", {})):
+            items.setdefault(key, {"name": key, "label": key, "unit": ""})
+        return items
+
+    def is_channel_hidden(self, name):
+        for values in self.channels.values():
+            for ch in values:
+                if ch["name"] == name:
+                    return bool(ch.get("hidden"))
+        return False
+
+    def channel_meta(self, name):
+        for values in self.channels.values():
+            for ch in values:
+                if ch["name"] == name:
+                    return ch
+        meta = self.data.get("derived_channel_meta", {}).get(name)
+        if meta:
+            return {"name": name, "label": meta.get("label", name), "unit": meta.get("unit", "")}
+        return {"name": name, "label": name, "unit": ""}
+
     def parameter(self, frame):
         seq, name, typ, value, low, high, group, step, flags = frame.values
         metadata = self.parameters.get(name, {})

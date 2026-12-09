@@ -23,8 +23,12 @@ def test_responsive_zoom_and_motion_preferences():
 
 
 def test_remote_keys_release_on_page_change_and_focus_loss():
+    from copy import deepcopy
+    from app.core.models import DeviceProfile
+    from app.ui.window import builtin_profile
     app=W.QApplication.instance() or W.QApplication([])
-    window=MainWindow(restore=False);window.persist_enabled=False;window.timer.stop();e=window.engine;e.auto_record=False
+    data=deepcopy(builtin_profile().data);data.setdefault("features",{})["remote_page"]=True
+    window=MainWindow(profile=DeviceProfile(data),restore=False);window.persist_enabled=False;window.timer.stop();e=window.engine;e.auto_record=False
     try:
         window.show();window.nav.setCurrentRow(window.nav.count()-1);app.processEvents()
         page=window.remote_page;r=e.remote

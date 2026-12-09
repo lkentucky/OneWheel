@@ -25,8 +25,12 @@ class ParameterPage(W.QWidget):
         self.search=W.QLineEdit();self.search.setPlaceholderText("搜索名称 / 固件参数名")
         bar.addWidget(self.search)
         self.group=W.QComboBox();self.group.addItem("全部","全部")
-        for key in engine.profile.data.get("parameter_groups",[])+["未分类参数"]:self.group.addItem(key,key)
-        if group:self.group.setCurrentText(group);self.group.setEnabled(False)
+        for key in engine.profile.data.get("parameter_groups",[])+["未分类参数"]:self.group.addItem(self.ui.group_label(key),key)
+        if group:
+            idx=self.group.findData(group)
+            if idx>=0:self.group.setCurrentIndex(idx)
+            else:self.group.setCurrentText(group)
+            self.group.setEnabled(False)
         bar.addWidget(self.group)
         self.modified=W.QCheckBox("只看修改");bar.addWidget(self.modified)
         self.starred=W.QCheckBox("只看收藏");bar.addWidget(self.starred)
@@ -121,7 +125,7 @@ class ParameterPage(W.QWidget):
             lines.append(f"{self.ui.parameter_label(p)}\n{name}: {p.value} → {value}  [{p.min}, {p.max}]")
         message="\n\n".join(lines)+"\n\n仅写入 RAM；逐项等待 MCU 实际值应答。"
         if W.QMessageBox.question(self,"危险参数修改确认" if danger else "参数差异确认",message)!=W.QMessageBox.Yes:return
-        if danger and W.QMessageBox.warning(self,"二次确认","车辆必须停止。确认极性、机械零点、保护或 IPM 的新值符合本车实际情况？",W.QMessageBox.Yes|W.QMessageBox.Cancel,W.QMessageBox.Cancel)!=W.QMessageBox.Yes:return
+        if danger and W.QMessageBox.warning(self,"二次确认","车辆必须停止。确认机械零点或输出方向的新值符合本车实际情况？",W.QMessageBox.Yes|W.QMessageBox.Cancel,W.QMessageBox.Cancel)!=W.QMessageBox.Yes:return
         self.engine.submit("apply",changes,self.advanced.isChecked())
 
     def apply_selected(self):self.confirm_apply(self.changes(True))
@@ -261,7 +265,7 @@ class ParameterPage(W.QWidget):
         params=self.engine.params.copy()
         with QtCore.QSignalBlocker(self.group):
             for i in range(1,self.group.count()):
-                key=self.group.itemData(i);self.group.setItemText(i,self.ui.names['group'].get(key,key))
+                key=self.group.itemData(i);self.group.setItemText(i,self.ui.group_label(key))
         signature=(self.ui.revision,tuple((n,p.type,p.group,p.label,p.min,p.max,p.step,tuple(p.enum_options.items())) for n,p in params.items()))
         if signature!=self.signature:
             selected=self.selected_name();scroll=self.table.verticalScrollBar().value()

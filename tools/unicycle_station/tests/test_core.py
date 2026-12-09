@@ -28,13 +28,13 @@ def test_workspace_atomic_roundtrip(tmp_path):
 def test_state_bits_and_derived_bounded(profile):
     s=DataStore(profile,capacity=100)
     for i in range(300):
-        values=[i*20]+[0]*23+[1|2|4|16|32|128|(5<<8)|(3<<12)]
-        values[1]=2;values[2]=4
+        values=[i*20]+[0]*23+[2|16]
+        values[1]=2;values[2]=4;values[4]=40;values[6]=600;values[11]=200;values[13]=100
         s.accept(Frame("run",values,"",i*.02))
     latest,_,_=s.snapshot()
-    assert latest["element"]==5 and latest["stop_reason"]==3
-    assert latest["track_valid"]==1 and latest["hold"]==1 and latest["roll_error"]==2
-    assert latest["path_active"]==1
+    assert latest["balance_active"]==1 and latest["att_ready"]==1
+    assert latest["roll_error"]==2 and latest["enc_left"]==120 and latest["enc_right"]==80
+    assert latest["pwm_roll_diff"]==200 and latest["pwm_pitch_common"]==400
     assert all(len(b)<=100 for b in s.buffers.values())
 
 def test_derive_no_execution():

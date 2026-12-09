@@ -31,8 +31,16 @@ def status(engine,t,running):
     feed(engine,'stat',[t,2,running,0,0,7,3,1,1,0,0,1,0,0,0])
 
 
+def task_profile():
+    from copy import deepcopy
+    from app.core.models import DeviceProfile
+    data=deepcopy(builtin_profile().data)
+    data["task_states"]={"0":"未知","1":"直道","2":"左弯道","3":"右弯道","4":"十字路口","5":"左环岛","6":"右环岛"}
+    return DeviceProfile(data)
+
+
 def test_task_capture_is_run_only_and_restarts_at_origin():
-    e=StationEngine(builtin_profile());e.auto_record=False
+    e=StationEngine(task_profile());e.auto_record=False
     try:
         status(e,0,0);task(e,0,0)
         feed(e,'taskevt',[1,0,0,1,0,0,0])
@@ -112,22 +120,23 @@ def test_waveform_restore_autorange_live_recovery_and_checkbox(window):
 def test_waveform_empty_and_missing_channel_hints(window):
     panel=window.scope.panels[0][1]
     panel.set_channels([]);panel.update_data();assert '未选择' in panel.hint.text()
-    panel.set_channels(['yaw_rate_actual']);panel.update_data();assert 'Run' in panel.hint.text()
+    panel.set_channels(['pitch_rate']);panel.update_data();assert 'Run' in panel.hint.text()
     panel.pause.setChecked(True);panel.update_data();assert '已暂停' in panel.hint.text()
 
 
 def test_group_alias_filter_keeps_fixed_flash_group(window):
     page=window.params
-    page.ui.rename('group','Roll','横滚调参');page.update_data()
-    page.group.setCurrentText('横滚调参')
-    assert page.group.currentData()=='Roll'
+    window.engine.params={'r_rate_kp':Parameter('r_rate_kp',group='Rate',value=1,min=-100,max=100,label='Roll KP')}
+    page.ui.rename('group','Rate','横滚内环调参');page.update_data()
+    page.group.setCurrentText('横滚内环调参')
+    assert page.group.currentData()=='Rate'
     page.ui.edit({'r_rate_kp':2})
     assert page.changes()==[('r_rate_kp',2.0)]
-    assert window.engine.params['r_rate_kp'].group=='Roll'
+    assert window.engine.params['r_rate_kp'].group=='Rate'
 
 
 def test_old_snapshot_cannot_restart_stopped_run():
-    e=StationEngine(builtin_profile());e.auto_record=False
+    e=StationEngine(task_profile());e.auto_record=False
     try:
         status(e,1000,1);task(e,1000,1);task(e,1200,1)
         status(e,10000,0);distance=e.trajectory.distance
@@ -141,7 +150,7 @@ def test_old_snapshot_cannot_restart_stopped_run():
 
 
 def test_out_of_order_task_keeps_state_and_distance_monotonic():
-    e=StationEngine(builtin_profile());e.auto_record=False
+    e=StationEngine(task_profile());e.auto_record=False
     try:
         task(e,1000,1);task(e,1200,1,state=4)
         task(e,1100,1,state=2);task(e,1200,1,state=2);task(e,1400,1,state=4)
@@ -160,7 +169,7 @@ def test_duplicate_and_old_trajectory_samples_do_not_replace_integration_base():
 
 def test_non_ring_event_does_not_show_ring_phase():
     from app.services.task_state import TaskObserver
-    observer=TaskObserver(builtin_profile())
+    observer=TaskObserver(task_profile())
     def evt(seq,state):return Frame('taskevt',[seq,seq*100,state,state,0,0,1],'',seq/10)
     messages=observer.accept(evt(1,4))
     assert messages==[('TASK_ENTER','首次观测 十字路口')]

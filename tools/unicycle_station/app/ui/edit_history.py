@@ -25,9 +25,10 @@ def change(stack, title, before, after, apply):
     if before != after:stack.push(Change(title,before,after,apply))
 
 
-RINGS = {'rate':'角速度环','angle':'角度环','rcy':'飞轮回收环','vel':'速度环'}
-GROUPS = {'Rate':'角速度内环','Angle':'角度 & Yaw 环','Zero':'零点与轴向',
-          'Roll':'Roll 横滚','Pitch':'Pitch 俯仰','Yaw':'Yaw 航向','Lean':'压弯','Run':'跑车',
+RINGS = {'rate':'角速度内环','angle':'角度环','vel':'速度外环','rcy':'回收环'}
+GROUPS = {'Rate':'Roll 角速度内环','Angle':'Roll 角度与速度外环','Pitch':'Pitch 俯仰控制',
+          'Yaw':'Yaw 航向阻尼','Zero':'机械零点',
+          'Roll':'Roll 横滚','Lean':'压弯','Run':'跑车',
           'Camera':'摄像头','Element':'赛道元素','Motor':'电机','Odometry':'里程','IPM':'逆透视'}
 
 

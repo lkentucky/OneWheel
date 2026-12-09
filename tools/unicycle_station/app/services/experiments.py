@@ -130,7 +130,7 @@ def load_experiment(path,progress=lambda n:None):
     start,end=(trial["start"],trial["end"]) if trial else (0,float("inf"))
     result={"name":trial["name"] if trial else session.name,"path":str(path),"trial":trial,"metadata":metadata,
             "parameters":trial.get("start_parameters",{}) if trial else metadata.get("parameter_snapshot",{}),
-            "channels":{},"stats":{},"anchors":{"start":start},"labels":{ch["name"]:ch for arr in profile.channels.values() for ch in arr}}
+            "channels":{},"stats":{},"anchors":{"start":start},"labels":profile.channel_definitions(include_hidden=False)}
     strides={};counters={};size=max(1,frames.stat().st_size);progress(0)
     with frames.open("rb") as stream:
         for index,line in enumerate(stream):
@@ -145,8 +145,9 @@ def load_experiment(path,progress=lambda n:None):
             if not trial and not metadata.get("parameter_snapshot") and tag=="par" and len(values)==9 and values[2]!="string":
                 result["parameters"].setdefault(values[1],{"value":float(values[3]),"flash":"未知"})
             if tag in ("par","rsp","taskevt"):continue
-            if tag=="stat" and len(values)>2 and values[2]:result["anchors"].setdefault("run",at)
+            if tag=="stat" and len(values)>2 and (values[2] or values[1]==2):result["anchors"].setdefault("run",at)
             for name,value in zip(profile.channel_names(tag,len(values)),values):
+                if profile.is_channel_hidden(name):continue
                 if type(value) not in (int,float) or not math.isfinite(value):continue
                 if name not in result["channels"] and len(result["channels"])>=256:continue
                 points=result["channels"].setdefault(name,[])

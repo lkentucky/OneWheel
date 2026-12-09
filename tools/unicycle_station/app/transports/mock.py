@@ -59,7 +59,8 @@ class MockTransport:
             self.remote_steer = self.remote_speed = 0.
         t = self.index * .02
         if not self.manual_stopped:
-            self.mode = "Run" if 5 <= t % 30 < 25 else "STOP"
+            active_mode = "Run" if self.profile.data.get("task_states") else "Balance"
+            self.mode = active_mode if 5 <= t % 30 < 25 else "STOP"
         ms = (int(t * 1000) + (0xfffff800 if self.faults else 0)) & 0xffffffff
         self.path.tick(ms)
         curve = math.sin(t * .4)
@@ -67,31 +68,53 @@ class MockTransport:
         if "att" in self.profile.channels:
             self.append(f"att:{roll:.3f},{pitch:.3f},{yaw:.3f}")
         if "run" in self.profile.channels:
-            phase = int(t // 5) % 6
-            track = phase != 2
-            age = 180 if phase == 3 else 20
-            permission = .15 if phase == 4 else 1
-            running = self.mode == "Run"
-            flags = int(running) | (int(self.mode in ("Run", "Balance", "Remote", "Path")) << 1) | (int(track) << 2) | 16
-            flags |= int(self.path.active) << 7
-            values = [ms, roll, 1.5 * curve, 6 * math.cos(t), 350 * curve, .2 * curve, 500 * curve,
-                      curve, 20 * curve, 18 * curve, 16 * curve, 900 * curve, 700 * curve,
-                      6800 if phase == 4 else 800 * curve, 12 * curve, .3 * curve, 8 * curve,
-                      .04 * curve, .6 * running, .55 * running, .5 * running, permission,
-                      .9 if track else .1, age, flags]
-            if not self.faults or self.random.random() > .08:
-                self.append("run:" + ",".join(f"{v:.6g}" if i not in (0, 24) else str(int(v)) for i, v in enumerate(values)))
-            if self.index % 10 == 0 and self.profile.data.get("task_states"):
-                road = [1,2,4,1,6,7,8,9,10,3,1][int(t/2)%11]
-                element = {4:2,5:3,6:4,7:5,8:1}.get(road,0)
-                phase = 1+int(t)%5 if road in (5,6) else 0
-                state = (road,phase,int(running))
-                if state != self.task_previous:
-                    self.task_sequence += 1
-                    previous = self.task_previous[0] if self.task_previous else 0
-                    self.append(f"taskevt:{self.task_sequence},{ms},{previous},{road},{element},{phase},{int(running)}")
-                    self.task_previous = state
-                self.append(f"task:{ms},{road},{element},{phase},0,{int(running)},{age},0.9,{self.task_sequence},0,{yaw:.3f},{.5*running:.3f},{self.index+1}")
+            if not self.profile.data.get("task_states"):
+                active = self.mode in ("Balance", "Run", "Remote", "Path")
+                roll_zero = float(self.params.get("bal_roll_zero", {}).get("value", 0.8))
+                pitch_zero = float(self.params.get("bal_pitch_zero", {}).get("value", 0.0))
+                roll_rate = 6 * math.cos(t)
+                pitch_rate = 2.1 * math.cos(t * .7)
+                roll_target_rate = (roll_zero - roll) * 8.0 if active else 0.0
+                pwm_roll = max(-5000.0, min(5000.0, 280.0 * math.sin(t))) if active else 0.0
+                pwm_pitch = max(-4000.0, min(4000.0, 180.0 * math.sin(t * .7))) if active else 0.0
+                pwm_l = pwm_pitch + pwm_roll
+                pwm_r = pwm_pitch - pwm_roll
+                enc_diff = 120.0 * math.sin(t) if active else 0.0
+                enc_avg = 80.0 * math.sin(t * .7) if active else 0.0
+                flags = (2 if active else 0) | 16
+                values = [ms, roll, roll_zero, roll_rate, enc_diff, roll_target_rate, pwm_l, pitch_zero,
+                          0, 0, pitch_rate, pwm_r, 0, enc_avg, 0,
+                          0, 0, 0, 0, 0, 0, 0, 0, 0, flags]
+                if not self.faults or self.random.random() > .08:
+                    self.append("run:" + ",".join(f"{v:.6g}" if i not in (0, 24) else str(int(v)) for i, v in enumerate(values)))
+                if self.index % 50 == 0 and "wdiag" in self.profile.channels:
+                    self.append(f"wdiag:{ms},1,3,{self.index},{self.index},0,4,0,0,0,0,0,0")
+            else:
+                phase = int(t // 5) % 6
+                track = phase != 2
+                age = 180 if phase == 3 else 20
+                permission = .15 if phase == 4 else 1
+                running = self.mode == "Run"
+                flags = int(running) | (int(self.mode in ("Run", "Balance", "Remote", "Path")) << 1) | (int(track) << 2) | 16
+                flags |= int(self.path.active) << 7
+                values = [ms, roll, 1.5 * curve, 6 * math.cos(t), 350 * curve, .2 * curve, 500 * curve,
+                          curve, 20 * curve, 18 * curve, 16 * curve, 900 * curve, 700 * curve,
+                          6800 if phase == 4 else 800 * curve, 12 * curve, .3 * curve, 8 * curve,
+                          .04 * curve, .6 * running, .55 * running, .5 * running, permission,
+                          .9 if track else .1, age, flags]
+                if not self.faults or self.random.random() > .08:
+                    self.append("run:" + ",".join(f"{v:.6g}" if i not in (0, 24) else str(int(v)) for i, v in enumerate(values)))
+                if self.index % 10 == 0:
+                    road = [1,2,4,1,6,7,8,9,10,3,1][int(t/2)%11]
+                    element = {4:2,5:3,6:4,7:5,8:1}.get(road,0)
+                    phase = 1+int(t)%5 if road in (5,6) else 0
+                    state = (road,phase,int(running))
+                    if state != self.task_previous:
+                        self.task_sequence += 1
+                        previous = self.task_previous[0] if self.task_previous else 0
+                        self.append(f"taskevt:{self.task_sequence},{ms},{previous},{road},{element},{phase},{int(running)}")
+                        self.task_previous = state
+                    self.append(f"task:{ms},{road},{element},{phase},0,{int(running)},{age},0.9,{self.task_sequence},0,{yaw:.3f},{.5*running:.3f},{self.index+1}")
             if self.index % 10 == 0:
                 self.append("stat:" + ",".join(map(str, self.status_values(ms))))
         else:

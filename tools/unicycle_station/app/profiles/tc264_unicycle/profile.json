@@ -2,10 +2,16 @@
   "schema_version": 1,
   "kind": "device_profile",
   "id": "tc264_unicycle",
-  "name": "TC264D V2.6 正交独轮车",
-  "version": "1.1",
+  "name": "TC264D V2.6 后轮独立平衡摩托（福莱轮）",
+  "version": "2.6",
   "protocol_plugin": "firewater_v1",
   "supports_configuration": true,
+  "features": {
+    "route_page": false,
+    "task_page": false,
+    "remote_page": false,
+    "legacy_workbenches": false
+  },
   "connection_defaults": {
     "baudrate": 115200,
     "bytesize": 8,
@@ -18,24 +24,24 @@
     "att": [
       {
         "name": "att_roll",
-        "label": "Roll 姿态",
+        "label": "Roll 姿态角",
         "unit": "°"
       },
       {
         "name": "pitch",
-        "label": "Pitch 姿态",
+        "label": "Pitch 姿态角",
         "unit": "°"
       },
       {
         "name": "yaw",
-        "label": "连续 Yaw",
+        "label": "连续 Yaw 角",
         "unit": "°"
       }
     ],
     "run": [
       {
         "name": "uptime_ms",
-        "label": "MCU 时间",
+        "label": "MCU 运行时间",
         "unit": "ms"
       },
       {
@@ -44,8 +50,8 @@
         "unit": "°"
       },
       {
-        "name": "roll_target",
-        "label": "Roll 目标角",
+        "name": "roll_zero",
+        "label": "Roll 机械零点",
         "unit": "°"
       },
       {
@@ -54,135 +60,149 @@
         "unit": "°/s"
       },
       {
-        "name": "recovery_feedback",
-        "label": "左右轮差速 L−R",
+        "name": "enc_diff",
+        "label": "小轮差速 (L−R)",
         "unit": "cnt/s"
       },
       {
-        "name": "recovery_output",
-        "label": "目标角速度",
+        "name": "roll_target_rate",
+        "label": "Roll 目标角速度",
         "unit": "°/s"
       },
       {
-        "name": "roll_output",
+        "name": "pwm_left",
         "label": "左电机 PWM",
         "unit": "duty"
       },
       {
-        "name": "lean_offset",
-        "label": "Pitch 零点",
+        "name": "pitch_zero",
+        "label": "Pitch 机械零点",
         "unit": "°"
       },
       {
-        "name": "yaw_rate_target",
-        "label": "Yaw 目标角速度",
-        "unit": "°/s"
+        "name": "run_reserved_8",
+        "label": "保留位 8",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "yaw_rate_command",
-        "label": "Yaw 命令",
-        "unit": "°/s"
+        "name": "run_reserved_9",
+        "label": "保留位 9",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "yaw_rate_actual",
+        "name": "pitch_rate",
         "label": "Pitch 角速度",
         "unit": "°/s"
       },
       {
-        "name": "yaw_output_raw",
+        "name": "pwm_right",
         "label": "右电机 PWM",
         "unit": "duty"
       },
       {
-        "name": "yaw_output_applied",
-        "label": "Yaw 实际分配",
-        "unit": "duty"
+        "name": "run_reserved_12",
+        "label": "保留位 12",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "flywheel_common_rpm",
-        "label": "左右轮均速 (L+R)/2",
+        "name": "enc_avg",
+        "label": "大轮均速 (L+R)/2",
         "unit": "cnt/s"
       },
       {
-        "name": "direction_offset",
-        "label": "遥测丢帧数",
+        "name": "mcu_tx_drop",
+        "label": "MCU 发送丢帧",
         "unit": ""
       },
       {
-        "name": "lateral_error",
-        "label": "BEV 横向误差",
-        "unit": ""
+        "name": "run_reserved_15",
+        "label": "保留位 15",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "heading_error",
-        "label": "航向误差",
-        "unit": "°"
+        "name": "run_reserved_16",
+        "label": "保留位 16",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "curvature",
-        "label": "曲率",
-        "unit": ""
+        "name": "run_reserved_17",
+        "label": "保留位 17",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "speed_plan",
-        "label": "规划速度",
-        "unit": "m/s"
+        "name": "run_reserved_18",
+        "label": "保留位 18",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "speed_ramp",
-        "label": "速度斜坡",
-        "unit": "m/s"
+        "name": "run_reserved_19",
+        "label": "保留位 19",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "speed_actual",
-        "label": "实测速度",
-        "unit": "m/s"
+        "name": "run_reserved_20",
+        "label": "保留位 20",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "momentum_scale",
-        "label": "Yaw 动量权限",
-        "unit": ""
+        "name": "run_reserved_21",
+        "label": "保留位 21",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "vision_quality",
-        "label": "视觉质量",
-        "unit": ""
+        "name": "run_reserved_22",
+        "label": "保留位 22",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "vision_age_ms",
-        "label": "视觉帧年龄",
-        "unit": "ms"
+        "name": "run_reserved_23",
+        "label": "保留位 23",
+        "unit": "",
+        "hidden": true
       },
       {
         "name": "state_flags",
-        "label": "状态位",
+        "label": "平衡状态位",
         "unit": ""
       }
     ],
     "stat": [
       {
         "name": "stat_uptime",
-        "label": "MCU 时间",
-        "unit": ""
+        "label": "状态时间戳",
+        "unit": "ms",
+        "hidden": true
       },
       {
         "name": "start_mode",
-        "label": "主模式",
+        "label": "平衡模式",
         "unit": ""
       },
       {
-        "name": "run_active",
-        "label": "Run 状态",
-        "unit": ""
+        "name": "stat_reserved_2",
+        "label": "保留位",
+        "unit": "",
+        "hidden": true
       },
       {
         "name": "test_mode",
-        "label": "测试模式",
+        "label": "内环测试",
         "unit": ""
       },
       {
-        "name": "jog_mode",
-        "label": "点动状态",
+        "name": "motor_test_mode",
+        "label": "电机测试",
         "unit": ""
       },
       {
@@ -191,29 +211,33 @@
         "unit": ""
       },
       {
-        "name": "bldc_state",
-        "label": "驱动器状态",
-        "unit": ""
+        "name": "stat_reserved_6",
+        "label": "保留位",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "cam_state",
-        "label": "相机状态",
-        "unit": ""
+        "name": "stat_reserved_7",
+        "label": "保留位",
+        "unit": "",
+        "hidden": true
       },
       {
         "name": "att_state",
-        "label": "姿态状态",
+        "label": "姿态收敛",
         "unit": ""
       },
       {
-        "name": "run_stop",
-        "label": "Run 停止原因",
-        "unit": ""
+        "name": "stat_reserved_9",
+        "label": "保留位",
+        "unit": "",
+        "hidden": true
       },
       {
-        "name": "test_status",
-        "label": "测试状态",
-        "unit": ""
+        "name": "stat_reserved_10",
+        "label": "保留位",
+        "unit": "",
+        "hidden": true
       },
       {
         "name": "param_revision",
@@ -222,144 +246,19 @@
       },
       {
         "name": "rx_error",
-        "label": "接收错误",
+        "label": "命令接收错误",
         "unit": ""
       },
       {
         "name": "tx_drop",
-        "label": "发送丢弃",
+        "label": "发送队列丢弃",
         "unit": ""
       },
       {
         "name": "pid_write_mask",
-        "label": "PID 可写权限",
-        "unit": ""
-      }
-    ],
-    "task": [
-      {
-        "name": "task_uptime",
-        "label": "MCU 时间",
-        "unit": ""
-      },
-      {
-        "name": "task_state",
-        "label": "道路状态",
-        "unit": ""
-      },
-      {
-        "name": "task_element",
-        "label": "活动元素",
-        "unit": ""
-      },
-      {
-        "name": "task_phase",
-        "label": "环岛阶段",
-        "unit": ""
-      },
-      {
-        "name": "task_track_mode",
-        "label": "巡线模式",
-        "unit": ""
-      },
-      {
-        "name": "task_run",
-        "label": "Run 状态",
-        "unit": ""
-      },
-      {
-        "name": "task_vision_age",
-        "label": "视觉帧年龄",
-        "unit": ""
-      },
-      {
-        "name": "task_quality",
-        "label": "视觉质量",
-        "unit": ""
-      },
-      {
-        "name": "task_transition",
-        "label": "状态转换序号",
-        "unit": ""
-      },
-      {
-        "name": "task_event_drop",
-        "label": "事件丢弃数",
-        "unit": ""
-      },
-      {
-        "name": "task_yaw",
-        "label": "同步航向",
-        "unit": ""
-      },
-      {
-        "name": "task_speed",
-        "label": "同步轮速",
-        "unit": ""
-      },
-      {
-        "name": "task_vision_seq",
-        "label": "视觉帧序号",
-        "unit": ""
-      }
-    ],
-    "taskevt": [
-      {
-        "name": "task_event_seq",
-        "label": "事件序号",
-        "unit": ""
-      },
-      {
-        "name": "task_event_uptime",
-        "label": "MCU 时间",
-        "unit": ""
-      },
-      {
-        "name": "task_previous",
-        "label": "退出状态",
-        "unit": ""
-      },
-      {
-        "name": "task_next",
-        "label": "进入状态",
-        "unit": ""
-      },
-      {
-        "name": "task_event_element",
-        "label": "活动元素",
-        "unit": ""
-      },
-      {
-        "name": "task_event_phase",
-        "label": "环岛阶段",
-        "unit": ""
-      },
-      {
-        "name": "task_event_run",
-        "label": "Run 状态",
-        "unit": ""
-      }
-    ],
-    "fly": [
-      {
-        "name": "fly_uptime_ms",
-        "label": "Flywheel MCU time",
-        "unit": "ms"
-      },
-      {
-        "name": "flywheel_a_rpm",
-        "label": "A actual RPM",
-        "unit": "RPM"
-      },
-      {
-        "name": "flywheel_b_rpm",
-        "label": "B actual RPM",
-        "unit": "RPM"
-      },
-      {
-        "name": "flywheel_link_ok",
-        "label": "A/B feedback valid",
-        "unit": ""
+        "label": "在线可调掩码",
+        "unit": "",
+        "hidden": true
       }
     ],
     "wdiag": [
@@ -375,17 +274,17 @@
       },
       {
         "name": "wdiag_phase",
-        "label": "WiFi 阶段",
+        "label": "WiFi 状态机阶段",
         "unit": ""
       },
       {
         "name": "wdiag_submitted",
-        "label": "已提交包",
+        "label": "WiFi 已提交包",
         "unit": ""
       },
       {
         "name": "wdiag_acked",
-        "label": "已确认包",
+        "label": "WiFi 已确认包",
         "unit": ""
       },
       {
@@ -395,7 +294,7 @@
       },
       {
         "name": "wdiag_gap_max",
-        "label": "最大轮询间隔",
+        "label": "WiFi 最大轮询间隔",
         "unit": "ms"
       },
       {
@@ -431,614 +330,267 @@
     ]
   },
   "parameters": {
-    "run_accel_mps2": {
-      "label": "跑车 · run_accel_mps2",
-      "step": 0.0001,
-      "decimals": 6,
-      "default": 0.5,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "run_decel_mps2": {
-      "label": "跑车 · run_decel_mps2",
-      "step": 0.0001,
-      "decimals": 6,
-      "default": 1.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "odom_counts_per_m": {
-      "label": "每米编码器计数",
-      "step": 10.0,
-      "decimals": 0,
-      "default": 11695.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "odom_test_speed": {
-      "label": "里程测试速度",
-      "step": 0.01,
-      "decimals": 2,
-      "default": 0.05,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "r_rcy_kp": {
-      "label": "横滚回收环 KP",
-      "step": 0.0001,
-      "decimals": 4,
-      "default": 0.0001,
-      "description": "归一化转速差A−B经Speed PID生成Roll目标偏移；目标=机械零点+回收偏移，合成偏移限幅±10°。需先验证两路编码器符号。"
-    },
-    "r_rcy_ki": {
-      "label": "横滚回收环 KI",
-      "step": 0.0001,
-      "decimals": 4,
-      "default": 0.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "r_rcy_kd": {
-      "label": "横滚回收环 KD",
-      "step": 0.0001,
-      "decimals": 4,
-      "default": 0.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "r_angle_kp": {
-      "label": "角度环 KP",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 4.0,
-      "description": "角度环小角度段比例",
-      "group": "Angle",
-      "unit": "",
-      "min": 0,
-      "max": 150,
-      "sort_order": 20,
-      "runtime_writable": true
-    },
-    "r_angle_ki": {
-      "label": "角度环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 0.0,
-      "description": "角度环积分，调零点前保持 0",
-      "group": "Angle",
-      "unit": "",
-      "min": 0,
-      "max": 10,
-      "sort_order": 22,
-      "runtime_writable": true
-    },
-    "r_angle_kd": {
-      "label": "角度环 KD",
-      "step": 1.0,
-      "decimals": 2,
-      "default": 16.0,
-      "description": "角度环角速度项",
-      "group": "Angle",
-      "unit": "",
-      "min": 0,
-      "max": 200,
-      "sort_order": 21,
-      "runtime_writable": true
-    },
     "r_rate_kp": {
-      "label": "角速度内环 KP",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 46.5,
-      "description": "增量式角速度内环比例，过大高频抖动",
+      "label": "Roll 角速度内环 KP",
       "group": "Rate",
       "unit": "",
-      "min": 0,
-      "max": 200,
+      "step": 0.5,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 200.0,
+      "default": 46.5,
       "sort_order": 10,
-      "runtime_writable": true
+      "runtime_writable": true,
+      "description": "Roll 差模角速度内环比例（1 ms 增量式 PI），驱动后轮小轮滚动；过大易高频抖动。"
     },
     "r_rate_ki": {
-      "label": "角速度内环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 1.58,
-      "description": "增量式角速度内环积分，提供持续顶手力度",
+      "label": "Roll 角速度内环 KI",
       "group": "Rate",
       "unit": "",
-      "min": 0,
-      "max": 20,
+      "step": 0.01,
+      "decimals": 3,
+      "min": 0.0,
+      "max": 20.0,
+      "default": 1.58,
       "sort_order": 11,
-      "runtime_writable": true
+      "runtime_writable": true,
+      "description": "Roll 差模角速度内环积分（1 ms），提供持续抗侧倾推力。"
     },
     "r_rate_kd": {
-      "label": "角速度内环 KD",
-      "step": 0.1,
-      "decimals": 2,
-      "default": 0.0,
-      "description": "增量式角速度内环微分，通常保持 0",
+      "label": "Roll 角速度内环 KD",
       "group": "Rate",
       "unit": "",
-      "min": 0,
-      "max": 100,
+      "step": 0.1,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 100.0,
+      "default": 0.0,
       "sort_order": 12,
-      "runtime_writable": true
-    },
-    "r_rate_notch_hz": {
-      "label": "Roll Rate Notch Hz",
-      "step": 1.0,
-      "decimals": 1,
-      "default": 45.0,
-      "description": "Roll measured-rate notch, 1 kHz sampling. dB=0 bypasses; positive depth is not supported. Defaults transcribed from user vehicle photo, 2026-11-09."
-    },
-    "r_rate_notch_q": {
-      "label": "Roll Rate Notch Q",
-      "step": 0.5,
-      "decimals": 1,
-      "default": 3.0,
-      "description": "Roll measured-rate notch, 1 kHz sampling. dB=0 bypasses; positive depth is not supported. Defaults transcribed from user vehicle photo, 2026-11-09."
-    },
-    "r_rate_notch_db": {
-      "label": "Roll Rate Notch dB",
-      "step": 1.0,
-      "decimals": 0,
-      "default": 0.0,
-      "description": "Roll measured-rate notch, 1 kHz sampling. dB=0 bypasses; positive depth is not supported. Defaults transcribed from user vehicle photo, 2026-11-09."
-    },
-    "p_vel_kp": {
-      "label": "Pitch 速度外环 KP",
-      "step": 0.001,
-      "decimals": 4,
-      "default": 0.0,
-      "description": "抑制前后溜车，默认 0；自动匹配 Pitch Dir 方向",
-      "group": "Pitch",
-      "unit": "",
-      "min": -0.5,
-      "max": 0.5,
-      "sort_order": 47,
-      "runtime_writable": true
-    },
-    "p_vel_ki": {
-      "label": "Pitch 速度外环 KI",
-      "step": 0.001,
-      "decimals": 4,
-      "default": 0.0,
-      "description": "吸收前后静态零点偏差",
-      "group": "Pitch",
-      "unit": "",
-      "min": -0.5,
-      "max": 0.5,
-      "sort_order": 48,
-      "runtime_writable": true
-    },
-    "p_vel_kd": {
-      "label": "俯仰速度环 KD",
-      "step": 0.001,
-      "decimals": 4,
-      "default": 0.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "p_angle_kp": {
-      "label": "Pitch 角度环 KP",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 4.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kp 保持原值，无需手动换算。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 150,
-      "sort_order": 44,
-      "runtime_writable": true
-    },
-    "p_angle_ki": {
-      "label": "Pitch 角度环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Ki×0.2，无需手动换算。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 10,
-      "sort_order": 46,
-      "runtime_writable": true
-    },
-    "p_angle_kd": {
-      "label": "Pitch 角度环 KD",
-      "step": 1.0,
-      "decimals": 2,
-      "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kd×5，无需手动换算。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 200,
-      "sort_order": 45,
-      "runtime_writable": true
-    },
-    "p_rate_kp": {
-      "label": "Pitch 角速度内环 KP",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 20.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 200,
-      "sort_order": 40,
-      "runtime_writable": true
-    },
-    "p_rate_ki": {
-      "label": "Pitch 角速度内环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 0.5,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 20,
-      "sort_order": 41,
-      "runtime_writable": true
-    },
-    "p_rate_kd": {
-      "label": "Pitch 角速度内环 KD",
-      "step": 0.1,
-      "decimals": 2,
-      "default": 0.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "group": "Pitch",
-      "unit": "",
-      "min": 0,
-      "max": 100,
-      "sort_order": 42,
-      "runtime_writable": true
-    },
-    "y_angle_kp": {
-      "label": "航向角度环 KP",
-      "step": 0.1,
-      "decimals": 2,
-      "default": 18.00003,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kp 保持原值，无需手动换算。"
-    },
-    "y_angle_ki": {
-      "label": "航向角度环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Ki×0.2，无需手动换算。"
-    },
-    "y_angle_kd": {
-      "label": "航向角度环 KD",
-      "step": 0.1,
-      "decimals": 2,
-      "default": 0.0,
-      "description": "角度参数沿用原 5 ms 基准；1 kHz 固件内部 Kd×5，无需手动换算。"
-    },
-    "y_rate_kp": {
-      "label": "航向角速度环 KP",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 56.0,
-      "description": "当前 Yaw 角速度增益采用正值（内部乘 +1）；角度误差为目标减实际，旧 Flash 负增益在加载时转正。"
-    },
-    "y_rate_ki": {
-      "label": "航向角速度环 KI",
-      "step": 0.01,
-      "decimals": 3,
-      "default": 0.0,
-      "description": "当前 Yaw 角速度增益采用正值（内部乘 +1）；角度误差为目标减实际，旧 Flash 负增益在加载时转正。"
-    },
-    "y_rate_kd": {
-      "label": "航向角速度环 KD",
-      "step": 0.5,
-      "decimals": 2,
-      "default": 0.0,
-      "description": "当前 Yaw 角速度增益采用正值（内部乘 +1）；角度误差为目标减实际，旧 Flash 负增益在加载时转正。"
-    },
-    "yaw_hold_deg": {
-      "label": "航向保持偏移",
-      "step": 1.0,
-      "decimals": 1,
-      "default": 0,
-      "description": "普通 Balance 下相对本次启动航向的偏移；目标按 30°/s 逼近，共模回收还可叠加让角。",
-      "unit": "°"
-    },
-    "lean_turn_kp": {
-      "label": "方向预压弯",
-      "step": 0.005,
-      "decimals": 3,
-      "default": 0.009999999,
-      "description": "乘以去死区转弯率，低速淡出；当前范围以 MCU Schema 为准。",
-      "unit": "s"
-    },
-    "lean_speed_kp": {
-      "label": "速度压弯倍率",
-      "step": 0.05,
-      "decimals": 2,
-      "default": 0.7,
-      "description": "v×转弯率/g 的倍率；当前实际范围以 MCU Schema 为准。",
-      "unit": "倍"
-    },
-    "lean_slew_dps": {
-      "label": "压弯变化速度",
-      "step": 1.0,
-      "decimals": 1,
-      "default": 18.0,
-      "description": "正常入弯、反向和回正的变化上限；停车/串级复位直接清零。",
-      "unit": "°/s"
-    },
-    "lean_max_angle": {
-      "label": "压弯最大角度",
-      "step": 0.1,
-      "decimals": 2,
-      "default": 5.999995,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "unit": "°"
-    },
-    "imu_forward_dir": {
-      "label": "IMU 前向",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "绕车体 Z 轴转 180°，加速度/角速度 X、Y 同时反号，Z 不变；联动翻转 Roll/Pitch 机械零点。STOP 修改，保存 Zero 并重启后生效。",
-      "enum_options": {
-        "-1": "相对当前前向反转 −1",
-        "1": "当前前向基准 +1"
-      }
-    },
-    "roll_zero_init": {
-      "label": "横滚机械零点",
-      "step": 0.1,
-      "decimals": 2,
-      "default": -0.200891557,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "pitch_zero_init": {
-      "label": "俯仰机械零点",
-      "step": 0.1,
-      "decimals": 2,
-      "default": -5.399967004,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "roll_protect": {
-      "label": "横滚保护角",
-      "step": 1.0,
-      "decimals": 1,
-      "default": 20.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "pitch_protect": {
-      "label": "俯仰保护角",
-      "step": 1.0,
-      "decimals": 1,
-      "default": 50.0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "motor_dir_a": {
-      "label": "电机 · motor_dir_a",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "enum_options": {
-        "-1": "相对基准反向 −1",
-        "1": "当前实车基准 +1"
-      }
-    },
-    "motor_dir_b": {
-      "label": "电机 · motor_dir_b",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "enum_options": {
-        "-1": "相对基准反向 −1",
-        "1": "当前实车基准 +1"
-      }
-    },
-    "motor_dir_c": {
-      "label": "电机 · motor_dir_c",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "enum_options": {
-        "-1": "相对基准反向 −1",
-        "1": "当前实车基准 +1"
-      }
-    },
-    "motor_c_deadzone_fwd": {
-      "label": "电机 · motor_c_deadzone_fwd",
-      "step": 1,
-      "decimals": 0,
-      "default": 0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "motor_c_deadzone_rev": {
-      "label": "电机 · motor_c_deadzone_rev",
-      "step": 1,
-      "decimals": 0,
-      "default": 0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "enc_dir_a": {
-      "label": "Flywheel A encoder polarity",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "Motor > Enc A: +1/-1 raw encoder polarity relative to driver duty. Stop all motors before editing; save Motor page to Flash. Does not reverse PWM output."
-    },
-    "enc_dir_b": {
-      "label": "Flywheel B encoder polarity",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "Motor > Enc B: +1/-1 raw encoder polarity relative to driver duty. Stop all motors before editing; save Motor page to Flash. Does not reverse PWM output."
-    },
-    "enc_dir_c": {
-      "label": "编码器极性",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。",
-      "enum_options": {
-        "-1": "相对基准反向 −1",
-        "1": "当前实车基准 +1"
-      }
-    },
-    "steer_dir": {
-      "label": "转向极性",
-      "step": 2.0,
-      "decimals": 0,
-      "default": 1,
-      "description": "+1 保持当前视觉/遥控转向纠偏，-1 反转；不是 IMU 或电机方向。",
-      "enum_options": {
-        "-1": "相对基准反向 −1",
-        "1": "当前实车基准 +1"
-      }
-    },
-    "jog_duty_fly": {
-      "label": "电机 · jog_duty_fly",
-      "step": 100.0,
-      "decimals": 0,
-      "default": 2500,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "jog_duty_drive": {
-      "label": "电机 · jog_duty_drive",
-      "step": 100.0,
-      "decimals": 0,
-      "default": 800,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "fly_speed_limit": {
-      "label": "飞轮限速",
-      "step": 100.0,
-      "decimals": 0,
-      "default": 8000,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
-    },
-    "fly_slew": {
-      "label": "飞轮输出变化率",
-      "step": 100.0,
-      "decimals": 0,
-      "default": 0,
-      "description": "当前范围、类型与权限由 MCU Schema 确认；默认值仅供参考。"
+      "runtime_writable": true,
+      "description": "Roll 差模角速度内环微分，通常保持 0。"
     },
     "r_pwm_limit": {
-      "label": "平衡 PWM 上限",
+      "label": "Roll 差模 PWM 上限",
       "group": "Rate",
       "unit": "duty",
       "type": "int",
       "step": 100,
+      "decimals": 0,
       "min": 0,
       "max": 9800,
       "default": 6000,
       "sort_order": 13,
       "runtime_writable": false,
-      "description": "平衡输出 PWM 限幅（硬件最大 9800）"
+      "description": "Roll 差模输出限幅（硬件满量程 9800），左/右电机分别叠加 +roll / −roll。"
     },
-    "r_angle_outer": {
-      "label": "大角度段 Outer KP",
+    "r_angle_kp": {
+      "label": "Roll 角度环 KP",
       "group": "Angle",
       "unit": "",
       "step": 0.5,
-      "min": 0,
-      "max": 150,
-      "default": 6.5,
-      "sort_order": 23,
-      "runtime_writable": false,
-      "description": "误差超过 Break deg 时的外段比例"
+      "decimals": 2,
+      "min": 0.0,
+      "max": 150.0,
+      "default": 4.0,
+      "sort_order": 20,
+      "runtime_writable": true,
+      "description": "Roll 小角度段比例增益（10 ms 周期），输出 Roll 目标角速度。"
     },
-    "r_angle_break": {
-      "label": "分段拐点 Break",
+    "r_angle_kd": {
+      "label": "Roll 角度环 KD",
       "group": "Angle",
-      "unit": "°",
+      "unit": "",
       "step": 1.0,
-      "min": 1,
-      "max": 35,
-      "default": 30.0,
-      "sort_order": 24,
-      "runtime_writable": false,
-      "description": "角度环分段拐点角度"
+      "decimals": 2,
+      "min": 0.0,
+      "max": 200.0,
+      "default": 16.0,
+      "sort_order": 21,
+      "runtime_writable": true,
+      "description": "Roll 角度环角速度项。"
     },
-    "y_rate_k": {
-      "label": "Yaw 角速度阻尼 K",
+    "r_angle_ki": {
+      "label": "Roll 角度环 KI",
       "group": "Angle",
       "unit": "",
       "step": 0.01,
+      "decimals": 3,
+      "min": 0.0,
+      "max": 10.0,
+      "default": 0.0,
+      "sort_order": 22,
+      "runtime_writable": true,
+      "description": "Roll 角度环积分，校准机械零点前建议保持 0。"
+    },
+    "r_angle_outer": {
+      "label": "Roll 大角度段 Outer KP",
+      "group": "Angle",
+      "unit": "",
+      "step": 0.5,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 150.0,
+      "default": 6.5,
+      "sort_order": 23,
+      "runtime_writable": false,
+      "description": "Roll 倾角误差超过分段拐点 Break 后的外段比例增益。"
+    },
+    "r_angle_break": {
+      "label": "Roll 分段拐点 Break",
+      "group": "Angle",
+      "unit": "°",
+      "step": 1.0,
+      "decimals": 1,
+      "min": 1.0,
+      "max": 35.0,
+      "default": 30.0,
+      "sort_order": 24,
+      "runtime_writable": false,
+      "description": "Roll 角度环大小角度分段拐点。"
+    },
+    "r_vel_kp": {
+      "label": "Roll 速度外环 KP（小轮差速）",
+      "group": "Angle",
+      "unit": "",
+      "step": 0.001,
+      "decimals": 4,
       "min": -0.5,
       "max": 0.5,
       "default": 0.0,
       "sort_order": 25,
-      "runtime_writable": false,
-      "description": "正增益抑制原地自转（仅 Roll 平衡生效）"
+      "runtime_writable": true,
+      "description": "25 ms 速度外环比例，输入为小轮差速 (L−R)，输出叠加到 Roll 目标角（±5°限幅）以抑制左右溜车。"
     },
-    "y_ang_k": {
-      "label": "Yaw 航向锁角 K",
+    "r_vel_ki": {
+      "label": "Roll 速度外环 KI（小轮差速）",
       "group": "Angle",
       "unit": "",
-      "step": 0.01,
+      "step": 0.001,
+      "decimals": 4,
       "min": -0.5,
       "max": 0.5,
       "default": 0.0,
       "sort_order": 26,
-      "runtime_writable": false,
-      "description": "正增益拉回起平衡时的航向 yaw_zero"
+      "runtime_writable": true,
+      "description": "25 ms 速度外环积分，吸收左右静态零点偏差；先调好 KP 再加极小 KI。"
     },
-    "bal_roll_zero": {
-      "label": "Roll 机械零点",
-      "group": "Zero",
-      "unit": "°",
-      "step": 0.1,
-      "min": -180,
-      "max": 180,
-      "default": 0.8,
-      "sort_order": 30,
-      "dangerous": true,
-      "requires_stopped": true,
-      "description": "平放 IMU 直立时约 0° 附近"
-    },
-    "bal_pitch_zero": {
-      "label": "Pitch 机械零点",
-      "group": "Zero",
-      "unit": "°",
-      "step": 0.1,
-      "min": -180,
-      "max": 180,
-      "default": 0.0,
-      "sort_order": 31,
-      "dangerous": true,
-      "requires_stopped": true,
-      "description": "Pitch 平衡机械零点"
-    },
-    "bal_axis": {
-      "label": "平衡轴选择",
-      "group": "Zero",
+    "p_rate_kp": {
+      "label": "Pitch 角速度内环 KP",
+      "group": "Pitch",
       "unit": "",
-      "type": "int",
-      "step": 1,
-      "min": 0,
-      "max": 2,
-      "default": 0,
-      "sort_order": 32,
-      "dangerous": true,
-      "requires_stopped": true,
-      "enum_options": {
-        "0": "Roll 单轴",
-        "1": "Pitch 单轴",
-        "2": "Roll+Pitch 双轴"
-      },
-      "description": "0=Roll 差速，1=Pitch 同向，2=Roll+Pitch 双轴同时平衡"
+      "step": 0.5,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 200.0,
+      "default": 20.0,
+      "sort_order": 40,
+      "runtime_writable": true,
+      "description": "Pitch 共模角速度内环比例（1 ms 增量式 PI），驱动后轮大轮前后滚动。"
+    },
+    "p_rate_ki": {
+      "label": "Pitch 角速度内环 KI",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.01,
+      "decimals": 3,
+      "min": 0.0,
+      "max": 20.0,
+      "default": 0.5,
+      "sort_order": 41,
+      "runtime_writable": true,
+      "description": "Pitch 共模角速度内环积分（1 ms），提供前后持续支撑力矩。"
+    },
+    "p_rate_kd": {
+      "label": "Pitch 角速度内环 KD",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.1,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 100.0,
+      "default": 0.0,
+      "sort_order": 42,
+      "runtime_writable": true,
+      "description": "Pitch 共模角速度内环微分，通常保持 0。"
     },
     "p_pwm_limit": {
-      "label": "Pitch PWM 上限",
+      "label": "Pitch 共模 PWM 上限",
       "group": "Pitch",
       "unit": "duty",
       "type": "int",
       "step": 100,
+      "decimals": 0,
       "min": 0,
       "max": 9800,
       "default": 4000,
       "sort_order": 43,
-      "runtime_writable": false
+      "runtime_writable": false,
+      "description": "Pitch 共模输出限幅（硬件满量程 9800），左/右电机同向叠加 +pitch。"
+    },
+    "p_angle_kp": {
+      "label": "Pitch 角度环 KP",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.5,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 150.0,
+      "default": 4.0,
+      "sort_order": 44,
+      "runtime_writable": true,
+      "description": "Pitch 角度环比例增益（10 ms 周期），输出 Pitch 目标角速度。"
+    },
+    "p_angle_kd": {
+      "label": "Pitch 角度环 KD",
+      "group": "Pitch",
+      "unit": "",
+      "step": 1.0,
+      "decimals": 2,
+      "min": 0.0,
+      "max": 200.0,
+      "default": 0.0,
+      "sort_order": 45,
+      "runtime_writable": true,
+      "description": "Pitch 角度环角速度项，通常保持 0。"
+    },
+    "p_angle_ki": {
+      "label": "Pitch 角度环 KI",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.01,
+      "decimals": 3,
+      "min": 0.0,
+      "max": 10.0,
+      "default": 0.0,
+      "sort_order": 46,
+      "runtime_writable": true,
+      "description": "Pitch 角度环积分，校准机械零点前建议保持 0。"
+    },
+    "p_vel_kp": {
+      "label": "Pitch 速度外环 KP（大轮均速）",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.001,
+      "decimals": 4,
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0,
+      "sort_order": 47,
+      "runtime_writable": true,
+      "description": "25 ms 速度外环比例，输入为大轮均速 (L+R)/2，自动跟随 Pitch Dir 符号以抑制前后溜车。"
+    },
+    "p_vel_ki": {
+      "label": "Pitch 速度外环 KI（大轮均速）",
+      "group": "Pitch",
+      "unit": "",
+      "step": 0.001,
+      "decimals": 4,
+      "min": -0.5,
+      "max": 0.5,
+      "default": 0.0,
+      "sort_order": 48,
+      "runtime_writable": true,
+      "description": "25 ms 速度外环积分，吸收前后静态零点偏差。"
     },
     "p_dir": {
       "label": "Pitch 输出方向",
@@ -1046,172 +598,159 @@
       "unit": "",
       "type": "int",
       "step": 1,
+      "decimals": 0,
       "min": 0,
       "max": 1,
       "default": 0,
-      "sort_order": 47,
+      "sort_order": 49,
       "dangerous": true,
       "requires_stopped": true,
       "enum_options": {
         "0": "正向 (+1)",
         "1": "反向 (-1)"
-      }
+      },
+      "description": "Pitch 共模输出极性，停车后修改。"
     },
-    "r_vel_kp": {
-      "label": "Roll 速度外环 KP",
-      "group": "Angle",
+    "y_rate_k": {
+      "label": "Yaw 角速度阻尼 K",
+      "group": "Yaw",
       "unit": "",
-      "step": 0.001,
+      "step": 0.01,
+      "decimals": 3,
       "min": -0.5,
       "max": 0.5,
       "default": 0.0,
-      "sort_order": 25,
-      "runtime_writable": true,
-      "description": "抑制左右溜车，默认 0；先从 0.002 起步微调"
+      "sort_order": 50,
+      "runtime_writable": false,
+      "description": "叠入 Roll 目标角的 Yaw 角速度阻尼（后轮单点着地无独立转向机构，按需设 0 或极小值）。"
     },
-    "r_vel_ki": {
-      "label": "Roll 速度外环 KI",
-      "group": "Angle",
+    "y_ang_k": {
+      "label": "Yaw 航向锁角 K",
+      "group": "Yaw",
       "unit": "",
-      "step": 0.001,
+      "step": 0.01,
+      "decimals": 3,
       "min": -0.5,
       "max": 0.5,
       "default": 0.0,
-      "sort_order": 26,
-      "runtime_writable": true,
-      "description": "吸收静态零点偏差，先调好 KP 再加极小 KI"
+      "sort_order": 51,
+      "runtime_writable": false,
+      "description": "叠入 Roll 目标角的 Yaw 航向偏置（仅调试用，默认 0）。"
+    },
+    "bal_roll_zero": {
+      "label": "Roll 机械零点",
+      "group": "Zero",
+      "unit": "°",
+      "step": 0.1,
+      "decimals": 2,
+      "min": -180.0,
+      "max": 180.0,
+      "default": 0.8,
+      "sort_order": 60,
+      "dangerous": true,
+      "requires_stopped": true,
+      "description": "摩托后轮直立时的左右 Roll 平衡零点（停车并解锁高级模式修改）。"
+    },
+    "bal_pitch_zero": {
+      "label": "Pitch 机械零点",
+      "group": "Zero",
+      "unit": "°",
+      "step": 0.1,
+      "decimals": 2,
+      "min": -180.0,
+      "max": 180.0,
+      "default": 0.0,
+      "sort_order": 61,
+      "dangerous": true,
+      "requires_stopped": true,
+      "description": "摩托后轮翘头直立时的前后 Pitch 平衡零点（停车并解锁高级模式修改）。"
     }
   },
   "parameter_groups": [
     "Rate",
     "Angle",
     "Pitch",
-    "Zero",
-    "Roll",
     "Yaw",
-    "Lean",
-    "Run",
-    "Motor",
-    "Odometry"
+    "Zero"
   ],
   "mock_parameters": [
     {
-      "name": "run_accel_mps2",
+      "name": "bal_roll_zero",
       "type": "float",
-      "min": 0.05,
-      "max": 10.0,
-      "value": 0.5,
-      "group": "Run",
-      "step": 0.0001,
-      "flags": 21
-    },
-    {
-      "name": "run_decel_mps2",
-      "type": "float",
-      "min": 0.05,
-      "max": 10.0,
-      "value": 1.0,
-      "group": "Run",
-      "step": 0.0001,
-      "flags": 21
-    },
-    {
-      "name": "odom_counts_per_m",
-      "type": "float",
-      "min": 100.0,
-      "max": 50000.0,
-      "value": 11695.0,
-      "group": "Odometry",
-      "step": 10.0,
-      "flags": 4
-    },
-    {
-      "name": "odom_test_speed",
-      "type": "float",
-      "min": 0.05,
-      "max": 0.5,
-      "value": 0.05,
-      "group": "Odometry",
-      "step": 0.01,
-      "flags": 4
-    },
-    {
-      "name": "r_rcy_kp",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.0001,
-      "group": "Roll",
-      "step": 0.0001,
-      "flags": 5
-    },
-    {
-      "name": "r_rcy_ki",
-      "type": "float",
-      "min": -20.0,
-      "max": 20.0,
-      "value": 0.0,
-      "group": "Roll",
-      "step": 0.0001,
-      "flags": 5
-    },
-    {
-      "name": "r_rcy_kd",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.0,
-      "group": "Roll",
-      "step": 0.0001,
-      "flags": 5
+      "min": -180.0,
+      "max": 180.0,
+      "value": 0.8,
+      "group": "Zero",
+      "step": 0.1,
+      "flags": 6
     },
     {
       "name": "r_angle_kp",
       "type": "float",
-      "min": -2000.0,
-      "max": 2000.0,
-      "value": 30.0,
-      "group": "Roll",
-      "step": 0.2,
-      "flags": 5
-    },
-    {
-      "name": "r_angle_ki",
-      "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 0.0,
-      "group": "Roll",
-      "step": 0.01,
+      "min": 0.0,
+      "max": 150.0,
+      "value": 4.0,
+      "group": "Angle",
+      "step": 0.5,
       "flags": 5
     },
     {
       "name": "r_angle_kd",
       "type": "float",
-      "min": -500.0,
-      "max": 500.0,
-      "value": 20.0,
-      "group": "Roll",
-      "step": 0.2,
+      "min": 0.0,
+      "max": 200.0,
+      "value": 16.0,
+      "group": "Angle",
+      "step": 1.0,
       "flags": 5
+    },
+    {
+      "name": "r_angle_ki",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "value": 0.0,
+      "group": "Angle",
+      "step": 0.01,
+      "flags": 5
+    },
+    {
+      "name": "r_angle_outer",
+      "type": "float",
+      "min": 0.0,
+      "max": 150.0,
+      "value": 6.5,
+      "group": "Angle",
+      "step": 0.5,
+      "flags": 4
+    },
+    {
+      "name": "r_angle_break",
+      "type": "float",
+      "min": 1.0,
+      "max": 35.0,
+      "value": 30.0,
+      "group": "Angle",
+      "step": 1.0,
+      "flags": 4
     },
     {
       "name": "r_rate_kp",
       "type": "float",
-      "min": -2000.0,
-      "max": 2000.0,
-      "value": 45.0,
-      "group": "Roll",
-      "step": 1.0,
+      "min": 0.0,
+      "max": 200.0,
+      "value": 46.5,
+      "group": "Rate",
+      "step": 0.5,
       "flags": 5
     },
     {
       "name": "r_rate_ki",
       "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 0.05,
-      "group": "Roll",
+      "min": 0.0,
+      "max": 20.0,
+      "value": 1.58,
+      "group": "Rate",
       "step": 0.01,
       "flags": 5
     },
@@ -1219,107 +758,57 @@
       "name": "r_rate_kd",
       "type": "float",
       "min": 0.0,
-      "max": 0.0,
+      "max": 100.0,
       "value": 0.0,
-      "group": "Roll",
-      "step": 0.5,
+      "group": "Rate",
+      "step": 0.1,
       "flags": 5
     },
     {
-      "name": "r_rate_notch_hz",
-      "type": "float",
-      "min": 5.0,
-      "max": 200.0,
-      "value": 45.0,
-      "group": "Roll",
-      "step": 1.0,
-      "flags": 21
+      "name": "r_pwm_limit",
+      "type": "int",
+      "min": 0.0,
+      "max": 9800.0,
+      "value": 6000,
+      "group": "Rate",
+      "step": 100.0,
+      "flags": 4
     },
     {
-      "name": "r_rate_notch_q",
+      "name": "bal_pitch_zero",
       "type": "float",
-      "min": 0.5,
-      "max": 20.0,
-      "value": 3.0,
-      "group": "Roll",
-      "step": 0.5,
-      "flags": 21
-    },
-    {
-      "name": "r_rate_notch_db",
-      "type": "float",
-      "min": -40.0,
-      "max": 0.0,
+      "min": -180.0,
+      "max": 180.0,
       "value": 0.0,
-      "group": "Roll",
-      "step": 1.0,
-      "flags": 21
+      "group": "Zero",
+      "step": 0.1,
+      "flags": 6
     },
     {
-      "name": "p_vel_kp",
+      "name": "y_rate_k",
       "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.06,
-      "group": "Pitch",
-      "step": 0.001,
-      "flags": 5
-    },
-    {
-      "name": "p_vel_ki",
-      "type": "float",
-      "min": -20.0,
-      "max": 20.0,
-      "value": 0.002,
-      "group": "Pitch",
-      "step": 0.001,
-      "flags": 5
-    },
-    {
-      "name": "p_vel_kd",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
+      "min": -0.5,
+      "max": 0.5,
       "value": 0.0,
-      "group": "Pitch",
-      "step": 0.001,
-      "flags": 5
-    },
-    {
-      "name": "p_angle_kp",
-      "type": "float",
-      "min": -2000.0,
-      "max": 2000.0,
-      "value": 8.999999,
-      "group": "Pitch",
-      "step": 0.2,
-      "flags": 5
-    },
-    {
-      "name": "p_angle_ki",
-      "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 0.0,
-      "group": "Pitch",
+      "group": "Yaw",
       "step": 0.01,
-      "flags": 5
+      "flags": 4
     },
     {
-      "name": "p_angle_kd",
+      "name": "y_ang_k",
       "type": "float",
-      "min": -500.0,
-      "max": 500.0,
+      "min": -0.5,
+      "max": 0.5,
       "value": 0.0,
-      "group": "Pitch",
-      "step": 0.2,
-      "flags": 5
+      "group": "Yaw",
+      "step": 0.01,
+      "flags": 4
     },
     {
       "name": "p_rate_kp",
       "type": "float",
-      "min": -500.0,
-      "max": 500.0,
+      "min": 0.0,
+      "max": 200.0,
       "value": 20.0,
       "group": "Pitch",
       "step": 0.5,
@@ -1328,9 +817,9 @@
     {
       "name": "p_rate_ki",
       "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.6400001,
+      "min": 0.0,
+      "max": 20.0,
+      "value": 0.5,
       "group": "Pitch",
       "step": 0.01,
       "flags": 5
@@ -1338,302 +827,102 @@
     {
       "name": "p_rate_kd",
       "type": "float",
-      "min": -500.0,
-      "max": 500.0,
+      "min": 0.0,
+      "max": 100.0,
       "value": 0.0,
+      "group": "Pitch",
+      "step": 0.1,
+      "flags": 5
+    },
+    {
+      "name": "p_pwm_limit",
+      "type": "int",
+      "min": 0.0,
+      "max": 9800.0,
+      "value": 4000,
+      "group": "Pitch",
+      "step": 100.0,
+      "flags": 4
+    },
+    {
+      "name": "p_angle_kp",
+      "type": "float",
+      "min": 0.0,
+      "max": 150.0,
+      "value": 4.0,
       "group": "Pitch",
       "step": 0.5,
       "flags": 5
     },
     {
-      "name": "y_angle_kp",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 18.00003,
-      "group": "Yaw",
-      "step": 0.1,
-      "flags": 5
-    },
-    {
-      "name": "y_angle_ki",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.0,
-      "group": "Yaw",
-      "step": 0.01,
-      "flags": 5
-    },
-    {
-      "name": "y_angle_kd",
-      "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 0.0,
-      "group": "Yaw",
-      "step": 0.1,
-      "flags": 5
-    },
-    {
-      "name": "y_rate_kp",
-      "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 56.0,
-      "group": "Yaw",
-      "step": 0.5,
-      "flags": 5
-    },
-    {
-      "name": "y_rate_ki",
-      "type": "float",
-      "min": -50.0,
-      "max": 50.0,
-      "value": 0.0,
-      "group": "Yaw",
-      "step": 0.01,
-      "flags": 5
-    },
-    {
-      "name": "y_rate_kd",
-      "type": "float",
-      "min": -200.0,
-      "max": 200.0,
-      "value": 0.0,
-      "group": "Yaw",
-      "step": 0.5,
-      "flags": 5
-    },
-    {
-      "name": "yaw_hold_deg",
-      "type": "float",
-      "min": -180.0,
-      "max": 180.0,
-      "value": 0,
-      "group": "Yaw",
-      "step": 1.0,
-      "flags": 4
-    },
-    {
-      "name": "lean_turn_kp",
+      "name": "p_angle_kd",
       "type": "float",
       "min": 0.0,
-      "max": 0.1,
-      "value": 0.009999999,
-      "group": "Lean",
-      "step": 0.005,
-      "flags": 21
-    },
-    {
-      "name": "lean_speed_kp",
-      "type": "float",
-      "min": 0.0,
-      "max": 2.0,
-      "value": 0.7,
-      "group": "Lean",
-      "step": 0.05,
-      "flags": 21
-    },
-    {
-      "name": "lean_slew_dps",
-      "type": "float",
-      "min": 1.0,
-      "max": 60.0,
-      "value": 18.0,
-      "group": "Lean",
+      "max": 200.0,
+      "value": 0.0,
+      "group": "Pitch",
       "step": 1.0,
-      "flags": 21
+      "flags": 5
     },
     {
-      "name": "lean_max_angle",
+      "name": "p_angle_ki",
       "type": "float",
       "min": 0.0,
       "max": 10.0,
-      "value": 5.999995,
-      "group": "Lean",
-      "step": 0.1,
-      "flags": 21
+      "value": 0.0,
+      "group": "Pitch",
+      "step": 0.01,
+      "flags": 5
     },
     {
-      "name": "imu_forward_dir",
+      "name": "p_dir",
       "type": "int",
-      "min": -1.0,
+      "min": 0.0,
       "max": 1.0,
-      "value": 1,
-      "group": "Zero",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "roll_zero_init",
-      "type": "float",
-      "min": -45.0,
-      "max": 45.0,
-      "value": -0.200891557,
-      "group": "Zero",
-      "step": 0.1,
-      "flags": 6
-    },
-    {
-      "name": "pitch_zero_init",
-      "type": "float",
-      "min": -45.0,
-      "max": 45.0,
-      "value": -5.399967004,
-      "group": "Zero",
-      "step": 0.1,
-      "flags": 6
-    },
-    {
-      "name": "roll_protect",
-      "type": "float",
-      "min": 1.0,
-      "max": 90.0,
-      "value": 20.0,
-      "group": "Zero",
+      "value": 0,
+      "group": "Pitch",
       "step": 1.0,
       "flags": 6
     },
     {
-      "name": "pitch_protect",
+      "name": "r_vel_kp",
       "type": "float",
-      "min": 1.0,
-      "max": 90.0,
-      "value": 50.0,
-      "group": "Zero",
-      "step": 1.0,
-      "flags": 6
+      "min": -0.5,
+      "max": 0.5,
+      "value": 0.0,
+      "group": "Angle",
+      "step": 0.001,
+      "flags": 5
     },
     {
-      "name": "motor_dir_a",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
+      "name": "r_vel_ki",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "value": 0.0,
+      "group": "Angle",
+      "step": 0.001,
+      "flags": 5
     },
     {
-      "name": "motor_dir_b",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
+      "name": "p_vel_kp",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "value": 0.0,
+      "group": "Pitch",
+      "step": 0.001,
+      "flags": 5
     },
     {
-      "name": "motor_dir_c",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "motor_c_deadzone_fwd",
-      "type": "int",
-      "min": 0.0,
-      "max": 2000.0,
-      "value": 0,
-      "group": "Motor",
-      "step": 1,
-      "flags": 6
-    },
-    {
-      "name": "motor_c_deadzone_rev",
-      "type": "int",
-      "min": 0.0,
-      "max": 2000.0,
-      "value": 0,
-      "group": "Motor",
-      "step": 1,
-      "flags": 6
-    },
-    {
-      "name": "enc_dir_a",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "enc_dir_b",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "enc_dir_c",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "steer_dir",
-      "type": "int",
-      "min": -1.0,
-      "max": 1.0,
-      "value": 1,
-      "group": "Motor",
-      "step": 2.0,
-      "flags": 6
-    },
-    {
-      "name": "jog_duty_fly",
-      "type": "int",
-      "min": 0.0,
-      "max": 10000.0,
-      "value": 2500,
-      "group": "Motor",
-      "step": 100.0,
-      "flags": 6
-    },
-    {
-      "name": "jog_duty_drive",
-      "type": "int",
-      "min": 0.0,
-      "max": 3500.0,
-      "value": 800,
-      "group": "Motor",
-      "step": 100.0,
-      "flags": 6
-    },
-    {
-      "name": "fly_speed_limit",
-      "type": "int",
-      "min": 0.0,
-      "max": 20000.0,
-      "value": 8000,
-      "group": "Motor",
-      "step": 100.0,
-      "flags": 6
-    },
-    {
-      "name": "fly_slew",
-      "type": "int",
-      "min": 0.0,
-      "max": 10000.0,
-      "value": 0,
-      "group": "Motor",
-      "step": 100.0,
-      "flags": 6
+      "name": "p_vel_ki",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.5,
+      "value": 0.0,
+      "group": "Pitch",
+      "step": 0.001,
+      "flags": 5
     }
   ],
   "pid_mask": {
@@ -1643,9 +932,8 @@
     "r_angle_kp": 3,
     "r_angle_ki": 4,
     "r_angle_kd": 5,
-    "r_rcy_kp": 6,
-    "r_rcy_ki": 7,
-    "r_rcy_kd": 8,
+    "r_vel_kp": 6,
+    "r_vel_ki": 7,
     "p_rate_kp": 9,
     "p_rate_ki": 10,
     "p_rate_kd": 11,
@@ -1653,41 +941,40 @@
     "p_angle_ki": 13,
     "p_angle_kd": 14,
     "p_vel_kp": 15,
-    "p_vel_ki": 16,
-    "p_vel_kd": 17,
-    "y_rate_kp": 18,
-    "y_rate_ki": 19,
-    "y_rate_kd": 20,
-    "y_angle_kp": 21,
-    "y_angle_ki": 22,
-    "y_angle_kd": 23,
-    "r_vel_kp": 6,
-    "r_vel_ki": 7
+    "p_vel_ki": 16
   },
   "dashboards": [
     "att_roll",
     "pitch",
     "yaw",
-    "roll_target",
+    "roll_zero",
+    "pitch_zero",
+    "roll_error",
+    "pitch_error",
     "roll_rate",
-    "recovery_output",
-    "roll_output",
-    "yaw_output_raw",
-    "recovery_feedback",
-    "flywheel_common_rpm",
+    "pitch_rate",
+    "roll_target_rate",
+    "pwm_left",
+    "pwm_right",
+    "pwm_roll_diff",
+    "pwm_pitch_common",
+    "enc_left",
+    "enc_right",
+    "enc_diff",
+    "enc_avg",
     "start_mode",
     "test_mode",
-    "jog_mode",
+    "motor_test_mode",
     "imu_state",
     "att_state",
-    "direction_offset",
+    "mcu_tx_drop",
     "param_revision"
   ],
   "safety_rules": {
     "remote_start": false,
     "flash_requires_stopped": true,
     "status_timeout_ms": 700,
-    "warning": "Roll/Pitch/Yaw 执行器与算法不同，增益不能照搬。Rate/Angle 不能长时间运行；飞轮回收环必须慢于平衡内环。上位机不自动调 PID、不自动发车、不自动 Jog；AI 建议须人工确认。"
+    "warning": "本车为后轮福莱轮双电机差速/共模耦合结构（差模控小轮 Roll，共模控大轮 Pitch）。在线修改参数仅写入 RAM，停车后点击保存 Flash 才掉电保留；上位机不自动发车，平衡与测试模式由车身按键启动。"
   },
   "orientation_mapping": {
     "channels": [
@@ -1718,189 +1005,183 @@
   "uptime_tag": "run",
   "telemetry_period_ms": 20,
   "status_bits": {
-    "run_flag": [
-      "state_flags",
-      0,
-      1
-    ],
-    "balance_flag": [
+    "balance_active": [
       "state_flags",
       1,
       1
     ],
-    "track_valid": [
-      "state_flags",
-      2,
-      1
-    ],
-    "vision_applied": [
-      "state_flags",
-      3,
-      1
-    ],
-    "ipm_valid": [
+    "att_ready": [
       "state_flags",
       4,
-      1
-    ],
-    "hold": [
-      "state_flags",
-      5,
-      1
-    ],
-    "zebra_stop": [
-      "state_flags",
-      6,
-      1
-    ],
-    "element": [
-      "state_flags",
-      8,
-      15
-    ],
-    "stop_reason": [
-      "state_flags",
-      12,
-      7
-    ],
-    "path_active": [
-      "state_flags",
-      7,
       1
     ]
   },
   "derived_channels": {
-    "roll_error": "roll_target - roll",
-    "yaw_clip": "yaw_output_raw - yaw_output_applied",
-    "speed_error": "speed_plan - speed_actual",
-    "vision_timeout": "vision_age_ms > 100"
+    "roll_error": "roll_zero - roll",
+    "pitch_error": "pitch_zero - pitch",
+    "enc_left": "enc_avg + 0.5 * enc_diff",
+    "enc_right": "enc_avg - 0.5 * enc_diff",
+    "pwm_roll_diff": "0.5 * (pwm_left - pwm_right)",
+    "pwm_pitch_common": "0.5 * (pwm_left + pwm_right)"
+  },
+  "derived_channel_meta": {
+    "roll_error": {
+      "label": "Roll 角度误差",
+      "unit": "°"
+    },
+    "pitch_error": {
+      "label": "Pitch 角度误差",
+      "unit": "°"
+    },
+    "enc_left": {
+      "label": "左编码器速度",
+      "unit": "cnt/s"
+    },
+    "enc_right": {
+      "label": "右编码器速度",
+      "unit": "cnt/s"
+    },
+    "pwm_roll_diff": {
+      "label": "Roll 差模 PWM (小轮)",
+      "unit": "duty"
+    },
+    "pwm_pitch_common": {
+      "label": "Pitch 共模 PWM (大轮)",
+      "unit": "duty"
+    },
+    "balance_active": {
+      "label": "平衡激活",
+      "unit": ""
+    },
+    "att_ready": {
+      "label": "姿态就绪",
+      "unit": ""
+    },
+    "telemetry_lost": {
+      "label": "PC 估计遥测缺口",
+      "unit": ""
+    }
   },
   "plot_presets": {
-    "Roll 角度环": [
+    "Roll 平衡环": [
       "roll",
-      "roll_target",
+      "roll_zero",
       "roll_error",
-      "recovery_output"
+      "roll_target_rate"
     ],
-    "角速度内环": [
+    "Pitch 平衡环": [
+      "pitch",
+      "pitch_zero",
+      "pitch_error",
+      "pitch_rate"
+    ],
+    "Roll 角速度与PWM": [
       "roll_rate",
-      "recovery_output",
-      "roll_output",
-      "yaw_output_raw"
+      "roll_target_rate",
+      "pwm_roll_diff",
+      "pwm_left",
+      "pwm_right"
     ],
-    "左右轮与PWM": [
-      "roll_output",
-      "yaw_output_raw",
-      "recovery_feedback",
-      "flywheel_common_rpm"
+    "编码器与换向诊断": [
+      "enc_left",
+      "enc_right",
+      "enc_diff",
+      "enc_avg",
+      "pwm_left",
+      "pwm_right"
     ],
-    "三轴姿态": [
+    "双电机差模/共模PWM": [
+      "pwm_left",
+      "pwm_right",
+      "pwm_roll_diff",
+      "pwm_pitch_common"
+    ],
+    "三轴姿态总览": [
       "att_roll",
       "pitch",
       "yaw"
     ],
-    "链路诊断": [
-      "direction_offset",
-      "telemetry_lost"
+    "WiFi 链路诊断": [
+      "mcu_tx_drop",
+      "telemetry_lost",
+      "wdiag_gap_max",
+      "wdiag_errors"
     ]
   },
   "default_plot_channels": {
-    "Roll 角度": [
+    "Roll 平衡环": [
       "roll",
-      "roll_target"
+      "roll_zero",
+      "roll_error"
     ],
-    "角速度与PWM": [
-      "roll_rate",
-      "recovery_output",
-      "roll_output",
-      "yaw_output_raw"
+    "Pitch 平衡环": [
+      "pitch",
+      "pitch_zero",
+      "pitch_error"
     ]
   },
   "workbenches": {
-    "Roll": [
-      "roll",
-      "roll_target",
-      "roll_rate",
-      "recovery_output",
-      "roll_output",
-      "yaw_output_raw"
-    ],
     "Rate": [
       "roll_rate",
-      "recovery_output",
-      "roll_output",
-      "yaw_output_raw"
+      "roll_target_rate",
+      "pwm_roll_diff",
+      "pwm_left",
+      "pwm_right"
     ],
     "Angle": [
       "roll",
-      "roll_target",
+      "roll_zero",
       "roll_error",
-      "recovery_output",
-      "yaw"
+      "roll_target_rate",
+      "enc_diff",
+      "enc_left",
+      "enc_right"
+    ],
+    "Pitch": [
+      "pitch",
+      "pitch_zero",
+      "pitch_error",
+      "pitch_rate",
+      "pwm_pitch_common",
+      "enc_avg"
+    ],
+    "Yaw": [
+      "yaw",
+      "roll",
+      "roll_zero",
+      "enc_diff"
     ],
     "Zero": [
       "roll",
-      "roll_target",
+      "roll_zero",
       "pitch",
-      "lean_offset"
+      "pitch_zero"
     ]
-  },
-  "task_states": {
-    "0": "未知",
-    "1": "直道",
-    "2": "左弯道",
-    "3": "右弯道",
-    "4": "十字路口",
-    "5": "左环岛",
-    "6": "右环岛",
-    "7": "坡道",
-    "8": "斑马线",
-    "9": "丢线",
-    "10": "视觉过期",
-    "11": "航向保持",
-    "12": "等待视觉"
   },
   "value_labels": {
     "start_mode": {
       "0": "STOP",
-      "1": "C 轮模式",
       "2": "Balance"
     },
-    "run_active": {
-      "0": "未运行",
-      "1": "Run"
+    "test_mode": {
+      "0": "关闭",
+      "1": "Rate Test"
     },
-    "jog_mode": {
-      "0": "未测试",
+    "motor_test_mode": {
+      "0": "关闭",
       "1": "Motor PWM 测试"
     },
-    "run_stop": {
-      "0": "无",
-      "1": "斑马线",
-      "2": "丢线",
-      "3": "视觉过期",
-      "4": "人工停车",
-      "5": "安全保护"
+    "balance_active": {
+      "0": "停止",
+      "1": "运行"
     },
-    "bldc_state": {
-      "0": "异常",
-      "1": "正常"
-    },
-    "cam_state": {
+    "att_ready": {
       "0": "未就绪",
-      "1": "正常"
+      "1": "就绪"
     },
-    "track_valid": {
-      "0": "无效",
-      "1": "有效"
-    },
-    "ipm_valid": {
-      "0": "无效",
-      "1": "有效"
-    },
-    "test_mode": {
-      "0": "无",
-      "1": "Rate Test"
+    "wdiag_ready": {
+      "0": "未就绪",
+      "1": "就绪"
     }
   },
   "bit_labels": {

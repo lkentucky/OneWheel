@@ -42,5 +42,6 @@ class CursorMeasurement(W.QLabel):
             pa=min(data,key=lambda p:abs(p[0]-store.started-start))
             pb=min(data,key=lambda p:abs(p[0]-store.started-end))
             if abs(pa[0]-store.started-start)>.25 or abs(pb[0]-store.started-end)>.25:continue
-            rows.append(f"{name}：A {pa[1]:.4g} / B {pb[1]:.4g} / Δ {pb[1]-pa[1]:.4g}")
+            label=store.profile.channel_meta(name).get("label",name)
+            rows.append(f"{label}：A {pa[1]:.4g} / B {pb[1]:.4g} / Δ {pb[1]-pa[1]:.4g}")
         self.setText("    ".join(rows[:3]));self.setToolTip("\n".join(rows))

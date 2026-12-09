@@ -87,15 +87,15 @@ def test_real_udp_engine_handshake_live_apply_stale_lock_and_stop():
             assert engine.protocol_ready and engine.mode=="wifi"
             with mock.lock:mock.mode="Balance";mock.manual_stopped=True
             wait_for(lambda:engine.status and engine.status[1]==2 and not engine.status[2])
-            assert engine.permission(engine.params["lean_speed_kp"])[0]
-            engine.submit("apply",[("lean_speed_kp",.8)],False)
+            assert engine.permission(engine.params["r_vel_kp"])[0]
+            engine.submit("apply",[("r_vel_kp",.02)],False)
             wait_for(lambda:engine.batch_results)
-            assert engine.batch_results[-1][1] and engine.params["lean_speed_kp"].value==.8
+            assert engine.batch_results[-1][1] and engine.params["r_vel_kp"].value==.02
             assert not mock.saved
             muted.set();time.sleep(.85)
-            assert not engine.permission(engine.params["lean_speed_kp"])[0]
+            assert not engine.permission(engine.params["r_vel_kp"])[0]
             assert "数据中断" in engine.link_status()
-            muted.clear();wait_for(lambda:engine.permission(engine.params["lean_speed_kp"])[0])
+            muted.clear();wait_for(lambda:engine.permission(engine.params["r_vel_kp"])[0])
             engine.emergency_stop()
             wait_for(lambda:"已确认车辆 STOP" in engine.stop_message)
             engine.close();engine.start("wifi",config)

@@ -9,7 +9,7 @@ class TuningPlots(W.QTabWidget):
         super().__init__()
         self.panels=[]
         params.notice.hide();params.table.setMinimumHeight(210)
-        definitions={ch['name']:ch for items in engine.profile.channels.values() for ch in items}
+        definitions=engine.profile.channel_definitions(include_hidden=True)
         units={}
         for name in channels:
             unit=definitions.get(name,{}).get('unit','')
@@ -20,16 +20,21 @@ class TuningPlots(W.QTabWidget):
             self.addTab(panel,unit or '无量纲');self.panels.append(panel)
         self.ring=W.QComboBox()
         self.ring.addItem('全部环路','')
-        prefix={'Roll':'r','Pitch':'p','Yaw':'y'}.get(group)
-        if prefix:
-            for label,name in [('角速度环','rate'),('角度环','angle')]+([('回收环','rcy')] if group=='Roll' else [('速度环','vel')] if group=='Pitch' else []):
-                self.ring.addItem(label,f'{prefix}_{name}_')
+        ring_options={
+            'Roll':[('角速度内环','r_rate_'),('角度环','r_angle_'),('速度外环','r_vel_')],
+            'Angle':[('角度环','r_angle_'),('速度外环','r_vel_')],
+            'Pitch':[('角速度内环','p_rate_'),('角度环','p_angle_'),('速度外环','p_vel_')],
+            'Yaw':[('角速度环','y_rate_'),('角度环','y_angle_')],
+        }.get(group,[])
+        for label,prefix in ring_options:
+            self.ring.addItem(label,prefix)
+        self.ring.setVisible(bool(ring_options))
         self.ring.setToolTip('只筛选参数与选择观测图，不改变车辆测试模式')
         params.layout().itemAt(0).layout().insertWidget(1,self.ring)
         def select():
             params.name_prefix=self.ring.currentData()
             ring=params.name_prefix
-            preferred='°/s' if '_rate_' in ring else '°' if '_angle_' in ring else 'RPM' if '_rcy_' in ring else 'm/s'
+            preferred='°/s' if '_rate_' in ring else '°' if '_angle_' in ring else 'cnt/s' if '_vel_' in ring else 'RPM' if '_rcy_' in ring else 'm/s'
             for index,unit in enumerate(units):
                 if unit==preferred:self.setCurrentIndex(index);break
             params.update_data()

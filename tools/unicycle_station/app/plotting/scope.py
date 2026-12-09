@@ -90,11 +90,9 @@ class PlotPanel(W.QWidget):
         self.curves = {}
         for i, name in enumerate(self.channels):
             style = self.styles.get(name, {})
-            label = name
-            for tag in self.store.profile.channels.values():
-                for ch in tag:
-                    if ch["name"] == name:
-                        label = f"{ch.get('label',name)} [{ch.get('unit','')}]"
+            ch = self.store.profile.channel_meta(name)
+            unit = ch.get("unit", "")
+            label = f"{ch.get('label', name)} [{unit}]" if unit else ch.get("label", name)
             pen = pg.mkPen(style.get("color", PALETTE[i % len(PALETTE)]), width=style.get("width",1.5),
                            style=QtCore.Qt.DashLine if style.get("dash") else QtCore.Qt.SolidLine)
             curve = self.plot.plot(name=style.get("alias", label), pen=pen)
@@ -123,20 +121,23 @@ class PlotPanel(W.QWidget):
         elif self.pause.isChecked():hint='图表已暂停，后台仍接收；点击“恢复实时”继续。'
         elif not available:
             tags={tag for tag,items in self.store.profile.channels.items() if any(ch['name'] in self.channels for ch in items)}
-            hint='当前时间窗口未收到所选通道。'+('完整通道需车端启用诊断遥测（新版支持 Run / Run Test）；可先点击“显示姿态”检查链路。' if 'run' in tags else '请检查连接及数据源是否发送这些通道。')
+            hint='当前时间窗口未收到所选通道。'+('Run 遥测通道待机 20 Hz、平衡/测试 200 Hz；可先点击“显示姿态”检查链路。' if 'run' in tags else '请检查连接及数据源是否发送这些通道。')
         elif available and all(end-data[name][-1][0]>.7 for name in available):hint='所选通道已超过 0.7 秒未更新；当前显示已有数据，请检查连接或车端遥测模式。'
         elif not self.follow.isChecked():hint='视图未跟随最新数据；点击“恢复实时”回到当前时刻。'
         elif missing:hint='正在显示 '+str(len(available))+' 个通道；等待 '+', '.join(missing[:4])
         else:hint='实时显示 · '+str(len(available))+' 个通道'
         self.hint.setText(hint)
         if self.follow.isChecked():
-            self.plot.setXRange(end-self.store.started-seconds, end-self.store.started, padding=0)
+            right=end-self.store.started
+            self.plot.setXRange(right-seconds, right+1e-6, padding=0)
         lines = []
         for name, series in data.items():
             if not series:
                 continue
             a = np.asarray(series)[:,1]
-            lines.append(f"{name}: {a[-1]:.4g}  min {a.min():.4g}  max {a.max():.4g}  mean {a.mean():.4g}  P-P {np.ptp(a):.4g}  RMS {np.sqrt(np.mean(a*a)):.4g}")
+            ch = self.store.profile.channel_meta(name)
+            label = ch.get("label", name)
+            lines.append(f"{label}: {a[-1]:.4g}  min {a.min():.4g}  max {a.max():.4g}  mean {a.mean():.4g}  P-P {np.ptp(a):.4g}  RMS {np.sqrt(np.mean(a*a)):.4g}")
         self.stats.setText("\n".join(lines[:2]) or "等待通道数据")
         self.stats.setToolTip("\n".join(lines))
         self.measurement.refresh()
@@ -235,7 +236,7 @@ class ScopePage(W.QWidget):
         bar.addWidget(self.presets)
         b=W.QPushButton("添加预设");b.clicked.connect(self.add_preset);bar.addWidget(b)
         outer.addLayout(bar)
-        help_text=W.QLabel('勾选通道即显示在所选图表 · 姿态可用于连接检查 · Run 通道取决于车端遥测模式')
+        help_text=W.QLabel('勾选通道即显示在所选图表 · 姿态可用于连接检查 · 平衡/测试时 run 遥测自动升至 200 Hz')
         help_text.setWordWrap(True);outer.addWidget(help_text)
         split=W.QSplitter()
         self.tree=ChannelTree();self.tree.setHeaderLabels(["通道", "单位", "数据"])
@@ -326,10 +327,10 @@ class ScopePage(W.QWidget):
 
     def update_data(self):
         latest,stamps,_=self.store.snapshot()
-        definitions={ch["name"]:ch for channels in self.store.profile.channels.values() for ch in channels}
+        definitions=self.store.profile.channel_definitions(include_hidden=False)
         for name in sorted(set(latest)|set(definitions)):
-            if name in self.known:continue
-            self.known.add(name);d=definitions.get(name,{})
+            if name in self.known or self.store.profile.is_channel_hidden(name):continue
+            self.known.add(name);d=definitions.get(name,self.store.profile.channel_meta(name))
             item=W.QTreeWidgetItem([f"{d.get('label',name)} · {name}",d.get("unit","")])
             item.setFlags(item.flags() & ~QtCore.Qt.ItemIsDropEnabled)
             item.setData(0,QtCore.Qt.UserRole,name);item.setToolTip(0,item.text(0));item.setCheckState(0,QtCore.Qt.Unchecked)

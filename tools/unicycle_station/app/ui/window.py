@@ -146,7 +146,7 @@ class MainWindow(W.QMainWindow):
         self.view_menu.addAction("深色 / 浅色").triggered.connect(self.toggle_theme)
         self.motion_action=self.view_menu.addAction("界面动效");self.motion_action.setCheckable(True);self.motion_action.setChecked(True)
         self.motion_action.toggled.connect(self.set_motion)
-        self.menuBar().addMenu("帮助").addAction("使用说明").triggered.connect(lambda:W.QMessageBox.information(self,"首次联调","先运行 Mock；实车固定于台架，先读取状态与参数，再验证停车。\n路线与惯导页面可核对并启动车内路线；Balance、Test 和 Jog 仍使用车身菜单。\n详见项目 tools/unicycle_station/README.md。"))
+        self.menuBar().addMenu("帮助").addAction("使用说明").triggered.connect(lambda:W.QMessageBox.information(self,"首次联调","先运行 Mock 熟悉界面；实车调试时先确认姿态收敛与参数读回，再在车身菜单启动平衡或测试。\n上位机支持实时波形、3D 姿态、在线微调 PID（仅写 RAM）与停车后保存 Flash；Space 快捷键立即发送停车指令。\nBalance、Rate Test 与 Motor PWM 测试均由车身按键菜单启动。\n详见项目 tools/unicycle_station/README.md。"))
 
     def build_pages(self):
         if hasattr(self,"navdock"):
@@ -157,6 +157,7 @@ class MainWindow(W.QMainWindow):
         self.navdock=W.QDockWidget("工作页面",self);self.navdock.setObjectName("navigation");self.navdock.setWidget(self.nav)
         self.addDockWidget(QtCore.Qt.LeftDockWidgetArea,self.navdock)
         self.view_menu.addAction(self.navdock.toggleViewAction())
+        features=self.engine.profile.data.get("features",{})
         self.overview=Overview(self.engine);self.scope=ScopePage(self.engine.store,self.history)
         self.orientation=OrientationWidget(self.engine.profile,self.engine.store) if self.engine.profile.orientation_mapping else None
         if self.orientation:self.orientation.history=self.history
@@ -169,22 +170,25 @@ class MainWindow(W.QMainWindow):
             plugin=VISUALIZATIONS[name]()
             widget=plugin.create_widget(self.engine.profile,self.engine.store)
             self.plugin_pages.append((spec.get("title",name),widget,plugin))
-        self.task_page=TaskPage(self.engine) if self.engine.profile.data.get("task_states") else None
+        enable_task=features.get("task_page", bool(self.engine.profile.data.get("task_states")))
+        self.task_page=TaskPage(self.engine) if enable_task else None
         self.params=ParameterPage(self.engine)
         self.workbenches=[];bench=W.QTabWidget()
         workbench_specs=dict(self.engine.profile.data.get("workbenches",{}))
-        if self.engine.profile.data.get("id")=="tc264_unicycle":
+        if self.engine.profile.data.get("id")=="tc264_unicycle" and features.get("legacy_workbenches", False):
             workbench_specs.setdefault("Run",["speed_plan","speed_ramp","speed_actual","lateral_error","heading_error","yaw_rate_actual"])
             workbench_specs.setdefault("Lean",["roll","roll_target","lean_offset","recovery_output"])
+        tab_titles={"Rate":"Roll 内环","Angle":"Roll 角度/速度环","Pitch":"Pitch 俯仰环","Yaw":"Yaw 阻尼","Zero":"机械零点","Roll":"Roll 横滚","Run":"速度 / 转向","Lean":"压弯"}
         for group,channels in workbench_specs.items():
             widget=W.QSplitter(QtCore.Qt.Vertical);params=ParameterPage(self.engine,group);plot=TuningPlots(self.engine,group,channels,params)
-            widget.addWidget(params);widget.addWidget(plot);widget.setSizes([420,370]);bench.addTab(widget,{"Rate":"角速度内环","Angle":"角度 / Yaw 环","Zero":"零点","Run":"速度 / 转向","Lean":"压弯"}.get(group,group));self.workbenches.append((params,plot))
+            widget.addWidget(params);widget.addWidget(plot);widget.setSizes([420,370]);bench.addTab(widget,tab_titles.get(group,group));self.workbenches.append((params,plot))
         self.logs=LogPage(self.engine,self.open_replay)
         self.experiments=ExperimentsPage(self.engine)
         self.diagnostics=W.QPlainTextEdit();self.diagnostics.setReadOnly(True);self.diagnostics.document().setMaximumBlockCount(600)
         self.settings_page=self.make_settings()
-        self.route_page=RoutePage(self.engine) if self.engine.profile.data.get("id")=="tc264_unicycle" else None
-        self.remote_page=RemotePage(self.engine) if self.engine.profile.data.get("id")=="tc264_unicycle" else None
+        is_tc264=self.engine.profile.data.get("id")=="tc264_unicycle"
+        self.route_page=RoutePage(self.engine) if features.get("route_page", is_tc264) else None
+        self.remote_page=RemotePage(self.engine) if features.get("remote_page", is_tc264) else None
         pages=[("总览",self.overview),("实时波形",self.scope)]
         if self.orientation:pages.append(("3D 姿态",self.orientation))
         if self.route_page:pages.append(("路线与惯导",self.route_page))
@@ -266,30 +270,44 @@ class MainWindow(W.QMainWindow):
         if data.get("schema_version")!=1 or data.get("kind")!="workspace":raise ValueError("VERSION_MISMATCH: workspace v1 required")
         profile=data["profile"]
         if profile.get("schema_version")!=1 or profile.get("kind")!="device_profile":raise ValueError("VERSION_MISMATCH: profile")
+        upgraded_builtin=False
         if profile.get("id")=="tc264_unicycle":
-            profile=json.loads(json.dumps(profile))
             current=builtin_profile().data
-            for key in ("task_states","value_labels","bit_labels"):profile.setdefault(key,current[key])
-            for tag in ("task","taskevt"):profile.setdefault("channels",{}).setdefault(tag,current["channels"][tag])
+            if profile.get("version")!=current.get("version"):
+                profile=json.loads(json.dumps(current))
+                upgraded_builtin=True
+            else:
+                profile=json.loads(json.dumps(profile))
+                for key in ("value_labels","bit_labels","derived_channel_meta","features"):
+                    if key in current:profile.setdefault(key,current[key])
+                for key in ("task_states",):
+                    if key in current:profile.setdefault(key,current[key])
+                for tag in ("task","taskevt","wdiag"):
+                    if tag in current.get("channels",{}):profile.setdefault("channels",{}).setdefault(tag,current["channels"][tag])
         self.change_profile(DeviceProfile(profile))
         self.engine.config=ConnectionConfig(**data.get("connection",{}));self.engine.config.validate()
-        self.scope.restore_state(data.get("plots",[]))
-        self.scope.restore_layout(data.get("plot_layout",{}))
-        self.params.ui.restore(data.get("parameter_layout",{}));self.params.restore_view(data.get("parameter_view",{}))
-        if 'overview_items' in data:self.overview.restore_items(data['overview_items'])
-        else:self.overview.restore_order(data.get("overview_order",[]))
-        for state,(params,plot) in zip(data.get("workbenches",[]),self.workbenches):
-            plot.ring.setCurrentIndex(state.get("ring",0));plot.setCurrentIndex(state.get("tab",0));params.restore_view(state.get("parameter_view",{}))
+        if not upgraded_builtin:
+            self.scope.restore_state(data.get("plots",[]))
+            self.scope.restore_layout(data.get("plot_layout",{}))
+            self.params.ui.restore(data.get("parameter_layout",{}));self.params.restore_view(data.get("parameter_view",{}))
+            if 'overview_items' in data:self.overview.restore_items(data['overview_items'])
+            else:self.overview.restore_order(data.get("overview_order",[]))
+            for state,(params,plot) in zip(data.get("workbenches",[]),self.workbenches):
+                plot.ring.setCurrentIndex(state.get("ring",0));plot.setCurrentIndex(state.get("tab",0));params.restore_view(state.get("parameter_view",{}))
+        else:
+            self.engine.event("WORKSPACE_UPGRADE",f"已自动将旧工作区升级至 {self.engine.profile.name} (v{self.engine.profile.version})")
         self.experiments.capture.setChecked(data.get("fault_capture",True))
-        self.engine.favorites.clear();self.engine.favorites.update(data.get("favorites",[]))
+        valid_params=set(self.engine.profile.parameters)
+        favorites=[f for f in data.get("favorites",[]) if not upgraded_builtin or f in valid_params]
+        self.engine.favorites.clear();self.engine.favorites.update(favorites)
         for title,widget,plugin in self.plugin_pages:
             if title in data.get("plugins",{}):plugin.restore_state(data["plugins"][title])
         if self.orientation and data.get("orientation"):self.orientation.restore_state(data["orientation"])
         if self.task_page:self.task_page.restore_state(data.get("task_view",{}))
         self.engine.log_directory=Path(data.get("log_directory",str(self.engine.log_directory)))
         self.logdir.setText(str(self.engine.log_directory));self.engine.auto_record=data.get("auto_record",True)
-        self.nav.setCurrentRow(min(data.get("page",0),self.nav.count()-1))
-        if data.get("layout"):self.restoreState(QtCore.QByteArray.fromBase64(data["layout"].encode()))
+        self.nav.setCurrentRow(0 if upgraded_builtin else min(data.get("page",0),self.nav.count()-1))
+        if data.get("layout") and not upgraded_builtin:self.restoreState(QtCore.QByteArray.fromBase64(data["layout"].encode()))
         self.set_motion(data.get("animations",True));self.motion_action.setChecked(self.animations)
         self.dark=data.get("dark",True);self.apply_theme()
         self.interactions.set_zoom(data.get("ui_scale",1))

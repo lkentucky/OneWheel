@@ -87,21 +87,21 @@ def test_direction_switches_persist_without_changing_raw_data(qtapp):
 def test_parameter_editor_identity_and_ring_filter(qtapp):
     window=MainWindow(restore=False)
     e=window.engine;e.connected=e.protocol_ready=True;e.status=[0]*15;e.status_time=time.monotonic()
-    e.params={"r_rate_kp":Parameter("r_rate_kp",group="Roll",value=1),"r_angle_kp":Parameter("r_angle_kp",group="Roll",value=2)}
+    e.params={"p_rate_kp":Parameter("p_rate_kp",group="Pitch",value=1),"p_angle_kp":Parameter("p_angle_kp",group="Pitch",value=2)}
     try:
-        params,plots=window.workbenches[0]
-        params.update_data();editor=params.editors["r_rate_kp"]
-        params.table.selectRow(params.rows["r_rate_kp"])
-        e.params["r_rate_kp"].value=5;params.update_data()
-        assert params.editors["r_rate_kp"] is editor and editor.value()==5
+        params,plots=window.workbenches[2]
+        params.update_data();editor=params.editors["p_rate_kp"]
+        params.table.selectRow(params.rows["p_rate_kp"])
+        e.params["p_rate_kp"].value=5;params.update_data()
+        assert params.editors["p_rate_kp"] is editor and editor.value()==5
         params.nudge(1,False);params.update_data()
-        assert params.editors["r_rate_kp"] is editor
-        assert e.params["r_rate_kp"].pending>5
+        assert params.editors["p_rate_kp"] is editor
+        assert e.params["p_rate_kp"].pending>5
         plots.ring.setCurrentIndex(1)
-        assert params.table.isRowHidden(params.rows["r_angle_kp"])
-        assert not params.table.isRowHidden(params.rows["r_rate_kp"])
-        e.favorites.add("r_rate_kp");window.params.update_data()
-        assert window.params.table.cellWidget(window.params.rows["r_rate_kp"],0).isChecked()
+        assert params.table.isRowHidden(params.rows["p_angle_kp"])
+        assert not params.table.isRowHidden(params.rows["p_rate_kp"])
+        e.favorites.add("p_rate_kp");window.params.update_data()
+        assert window.params.table.cellWidget(window.params.rows["p_rate_kp"],0).isChecked()
     finally:e.close();window.deleteLater()
 
 
@@ -123,10 +123,15 @@ def test_background_experiment_load_and_old_workspace_upgrade(qtapp):
     window=MainWindow(restore=False)
     try:
         workspace=window.workspace()
-        for key in ("task_states","value_labels","bit_labels"):workspace["profile"].pop(key,None)
-        for tag in ("task","taskevt"):workspace["profile"]["channels"].pop(tag,None)
+        workspace["profile"]["version"]="1.1"
+        workspace["profile"]["name"]="TC264D Q 型独轮车"
+        workspace["plots"]=[{"title":"Yaw","channels":["yaw_rate_target"],"seconds":10,"styles":{}}]
+        workspace["overview_items"]=["flywheel_common_rpm","cam_state"]
         window.restore_workspace(workspace)
-        assert window.task_page is not None
+        assert window.engine.profile.version=="2.6"
+        assert window.task_page is None and window.route_page is None and window.remote_page is None
+        assert "pwm_left" in window.overview.order and "cam_state" not in window.overview.order
+        assert window.scope.panels[0][1].channels==["roll","roll_zero","roll_error"]
         demo=Path(__file__).parents[1]/"examples/demo_session/frames.jsonl"
         page=window.experiments
         page.load("A",str(demo));page.load("B",str(demo))

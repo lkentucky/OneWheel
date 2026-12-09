@@ -15,7 +15,7 @@ def window():
     window=MainWindow(restore=False);window.persist_enabled=False;window.timer.stop()
     e=window.engine;e.auto_record=False;e.connected=e.protocol_ready=True;e.status=[0]*15;e.status_time=time.monotonic()
     e.params={name:Parameter(name,group=group,value=value,min=-100,max=100,step=.1) for name,group,value in
-              [('r_rate_kp','Roll',1),('r_rate_ki','Roll',2),('r_angle_kp','Roll',3),('p_rate_kp','Pitch',4),('cam_exposure','Camera',5)]}
+              [('r_rate_kp','Rate',1),('r_rate_ki','Rate',2),('r_angle_kp','Angle',3),('p_rate_kp','Pitch',4),('bal_roll_zero','Zero',5)]}
     window.params.update_data()
     yield window
     window.close();window.deleteLater();app.processEvents()
@@ -49,12 +49,12 @@ def test_undo_after_mcu_apply_only_stages_and_inflight_ack_preserves_it(window):
 
 def test_group_collapse_search_and_shared_layout(window):
     page=window.params
-    assert set(page.group_rows)=={'Roll/rate','Roll/angle','Pitch/rate','Camera'}
+    assert set(page.group_rows)=={'Rate','Angle','Pitch/rate','Zero'}
     original=page.editors['r_rate_kp']
-    page.toggle_group('Roll/rate');assert page.table.isRowHidden(page.rows['r_rate_kp'])
+    page.toggle_group('Rate');assert page.table.isRowHidden(page.rows['r_rate_kp'])
     page.search.setText('r_rate_kp');page.update_data()
     assert not page.table.isRowHidden(page.rows['r_rate_kp'])
-    assert page.table.isRowHidden(page.group_rows['Camera'])
+    assert page.table.isRowHidden(page.group_rows['Zero'])
     page.search.clear();page.update_data()
     assert page.table.isRowHidden(page.rows['r_rate_kp']) and page.editors['r_rate_kp'] is original
     bench=window.workbenches[0][0];bench.update_data()
@@ -63,16 +63,16 @@ def test_group_collapse_search_and_shared_layout(window):
 
 def test_group_and_parameter_drop_order_undo_and_workspace(window):
     page=window.params
-    assert page.ui.move(('group','Camera'),('group','Roll/rate'))
-    page.update_data();assert page.group_rows['Camera']==0
+    assert page.ui.move(('group','Zero'),('group','Rate'))
+    page.update_data();assert page.group_rows['Zero']==0
     assert page.ui.move(('parameter','r_rate_kp'),('parameter','r_rate_ki'),True)
     page.update_data();assert page.rows['r_rate_ki']<page.rows['r_rate_kp']
-    assert not page.ui.move(('parameter','r_rate_kp'),('parameter','cam_exposure'))
+    assert not page.ui.move(('parameter','r_rate_kp'),('parameter','bal_roll_zero'))
     window.history.undo();page.update_data();assert page.rows['r_rate_kp']<page.rows['r_rate_ki']
-    page.toggle_group('Roll/rate')
+    page.toggle_group('Rate')
     workspace=window.workspace();params=window.engine.params
     window.restore_workspace(workspace);window.engine.params=params;window.params.update_data()
-    assert window.params.group_rows['Camera']==0
+    assert window.params.group_rows['Zero']==0
     assert window.params.table.isRowHidden(window.params.rows['r_rate_kp'])
 
 
@@ -93,7 +93,7 @@ def test_drop_handler_uses_display_metadata(window):
 
 
 def test_ctrl_wheel_changes_ui_not_parameter_or_plot_range(window):
-    window.show();window.nav.setCurrentRow(4);W.QApplication.processEvents()
+    window.show();window.nav.setCurrentRow(3);W.QApplication.processEvents()
     window.engine.status_time=time.monotonic()
     window.params.update_data()
     editor=window.params.editors['r_rate_kp'];before=editor.value()
@@ -111,7 +111,7 @@ def test_ctrl_wheel_changes_ui_not_parameter_or_plot_range(window):
 
 
 def test_ctrl_z_in_parameter_editor_and_redo(window):
-    window.show();window.nav.setCurrentRow(4);W.QApplication.processEvents()
+    window.show();window.nav.setCurrentRow(3);W.QApplication.processEvents()
     page=window.params;window.engine.status_time=time.monotonic();page.pending_changed('r_rate_kp',9);page.update_data()
     editor=page.editors['r_rate_kp'];editor.setFocus()
     QtTest.QTest.keyClick(editor,QtCore.Qt.Key_Z,QtCore.Qt.ControlModifier)
@@ -162,7 +162,7 @@ def test_history_skips_deleted_display(window):
 
 
 def test_native_draft_undo_does_not_commit_parameter(window):
-    window.show();window.nav.setCurrentRow(4);W.QApplication.processEvents()
+    window.show();window.nav.setCurrentRow(3);W.QApplication.processEvents()
     page=window.params;window.engine.status_time=time.monotonic();page.update_data()
     editor=page.editors['r_rate_kp'];line=editor.lineEdit();line.setFocus();line.selectAll()
     QtTest.QTest.keyClicks(line,'12')

@@ -18,9 +18,11 @@ class Overview(W.QWidget):
         self.restore_items(list(engine.profile.dashboards))
 
     def definitions(self):
-        items={ch['name']:dict(ch,category='运行数据') for values in self.engine.profile.channels.values() for ch in values}
-        for key in set(self.engine.profile.data.get('status_bits',{}))|set(self.engine.profile.data.get('derived_channels',{}))|set(self.engine.store.snapshot()[0]):
-            items.setdefault(key,{'label':key,'unit':'','category':'运行数据'})
+        items={name:dict(ch,category='运行数据') for name,ch in self.engine.profile.channel_definitions(include_hidden=False).items()}
+        for key in set(self.engine.store.snapshot()[0]):
+            if not self.engine.profile.is_channel_hidden(key):
+                meta=self.engine.profile.channel_meta(key)
+                items.setdefault(key,{'label':meta.get('label',key),'unit':meta.get('unit',''),'category':'运行数据'})
         for name,meta in self.engine.profile.parameters.items():
             items['param:'+name]={'label':self.ui.names['parameter'].get(name,meta.get('label',name)),'unit':meta.get('unit',''),'category':'调参读回值'}
         for name,p in self.engine.params.copy().items():
@@ -118,10 +120,10 @@ class Overview(W.QWidget):
             if label.property("_zoom_base_style")!=style and label.styleSheet()!=style:label.setStyleSheet(style)
         if self.engine.replay:mode="离线回放 · 控制锁定"
         elif now-self.engine.status_time>.7:mode="状态未知 / STALE · 参数写入锁定"
-        elif self.engine.status[4]:mode="Jog · 参数写入锁定"
-        elif self.engine.status[3]:mode=f"Test {int(self.engine.status[3])} · 当前闭环 PID 可调"
+        elif self.engine.status[4]:mode="Motor PWM 测试 · 参数写入锁定"
+        elif self.engine.status[3]:mode="Rate Test · 角速度内环 PID 可调"
         elif self.engine.status[2]:mode="Run · 危险参数锁定"
-        elif self.engine.status[1]==2:mode="Balance · 三轴闭环"
-        elif self.engine.stopped():mode="STOP · MCU 确认停止"
+        elif self.engine.status[1]==2:mode="Balance · 双轴平衡运行中（在线 PID 可调）"
+        elif self.engine.stopped():mode="STOP · MCU 确认停止（全参数可调，可保存 Flash）"
         else:mode="其他运行状态"
         self.state.setText(mode)
