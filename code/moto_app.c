@@ -27,6 +27,23 @@ enum {
 static int motor_test_left, motor_test_right;
 static float yaw_zero;
 static volatile uint8 state, start_requested, stop_requested, physical_stop;
+static volatile uint8 remote_mode, remote_seen, remote_has_cmd;
+static volatile float remote_roll_cmd, remote_pitch_cmd;
+static volatile uint32 remote_rx_ms;
+
+static uint8 mode_allows_remote(uint8 mode)
+{
+    return (uint8)(mode == MOTO_ACTIVE || mode == MOTO_ROLL_BAL_TEST ||
+                   mode == MOTO_PITCH_BAL_TEST || mode == MOTO_ROLL_YAW_TEST);
+}
+
+static void clear_remote_unlocked(void)
+{
+    remote_roll_cmd = 0.0f;
+    remote_pitch_cmd = 0.0f;
+    remote_has_cmd = 0u;
+    moto_pid_set_drive(remote_mode, 0.0f, 0.0f);
+}
 
 static uint8 mode_uses_roll(uint8 mode)
 {
@@ -93,6 +110,8 @@ static void stop_control(uint8 next)
     pwm_set_duty(MOTO_RIGHT_PWM, 0);
     left_output.pwm_off = right_output.pwm_off = 1;
     left_output.duty = right_output.duty = 0;
+    remote_seen = 0u;
+    clear_remote_unlocked();
     moto_pid_reset();
     state = next;
 }
@@ -213,6 +232,8 @@ void moto_control_tick_2ms(void)
         stop_control(MOTO_TILT);
         return;
     }
+    if (remote_has_cmd && (uint32)(gate_uptime_ms() - remote_rx_ms) >= MOTO_REMOTE_TIMEOUT_MS)
+        clear_remote_unlocked();
     float common = 0.0f;
     float differential = 0.0f;
     if (run_roll)
@@ -277,6 +298,59 @@ void moto_status_snapshot(moto_status_t *out)
                    imu_phase==IMU_START_FAILED ? "INIT FAIL" : "FAULT";
     out->imu_fault=imu_link_lost() ? imu_fault_text() : attitude_diverged() ?
                    attitude_fault_text() : imu_phase==IMU_FAILED ? "CAL MOVED" : "";
+    interrupt_global_enable(irq);
+}
+
+void moto_remote_status_snapshot(uint32 now_ms, moto_remote_status_t *out)
+{
+    const uint32 irq = interrupt_global_disable();
+    const uint8 allow = mode_allows_remote(state);
+    if (!allow && remote_has_cmd) clear_remote_unlocked();
+    out->active = allow;
+    out->mode = remote_mode;
+    out->seen = remote_seen;
+    out->roll_cmd = remote_has_cmd ? remote_roll_cmd : 0.0f;
+    out->pitch_cmd = remote_has_cmd ? remote_pitch_cmd : 0.0f;
+    const uint32 age = remote_seen ? (uint32)(now_ms - remote_rx_ms) : 65535u;
+    out->age_ms = age > 65535u ? 65535u : age;
+    interrupt_global_enable(irq);
+}
+
+uint8 moto_remote_drive_set(uint8 mode, float roll_cmd, float pitch_cmd, uint32 now_ms)
+{
+    if ((mode != MOTO_DRIVE_TILT && mode != MOTO_DRIVE_VEL) ||
+        !isfinite(roll_cmd) || !isfinite(pitch_cmd))
+        return 0u;
+    const float limit = (mode == MOTO_DRIVE_VEL) ? MOTO_REMOTE_VEL_MAX_CPS : MOTO_REMOTE_TILT_MAX_DEG;
+    if (roll_cmd > limit) roll_cmd = limit;
+    else if (roll_cmd < -limit) roll_cmd = -limit;
+    if (pitch_cmd > limit) pitch_cmd = limit;
+    else if (pitch_cmd < -limit) pitch_cmd = -limit;
+
+    const uint32 irq = interrupt_global_disable();
+    const uint8 allow = mode_allows_remote(state);
+    if (allow)
+    {
+        remote_mode = mode;
+        remote_roll_cmd = roll_cmd;
+        remote_pitch_cmd = pitch_cmd;
+        remote_rx_ms = now_ms;
+        remote_seen = 1u;
+        remote_has_cmd = (uint8)(fabsf(roll_cmd) > 1e-4f || fabsf(pitch_cmd) > 1e-4f);
+        moto_pid_set_drive(mode, roll_cmd, pitch_cmd);
+    }
+    else
+    {
+        clear_remote_unlocked();
+    }
+    interrupt_global_enable(irq);
+    return allow;
+}
+
+void moto_remote_drive_clear(void)
+{
+    const uint32 irq = interrupt_global_disable();
+    clear_remote_unlocked();
     interrupt_global_enable(irq);
 }
 

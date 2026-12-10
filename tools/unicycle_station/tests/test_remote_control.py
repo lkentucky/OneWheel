@@ -1,8 +1,16 @@
+import copy
 import time
 import pytest
+from app.core.models import DeviceProfile
 from app.services.engine import StationEngine
 from app.services.remote import RemoteControl
 from app.ui.window import builtin_profile
+
+
+def legacy_profile():
+    data = copy.deepcopy(builtin_profile().data)
+    data.setdefault('features', {}).pop('remote_mode', None)
+    return DeviceProfile(data)
 
 
 class Transport:
@@ -12,7 +20,7 @@ class Transport:
 
 @pytest.fixture
 def remote():
-    e=StationEngine(builtin_profile());e.auto_record=False
+    e=StationEngine(legacy_profile());e.auto_record=False
     now=[100.]
     e.remote=RemoteControl(e,lambda:now[0]);e.transport=Transport()
     e.connected=e.protocol_ready=True;e.mode='serial';e.status=[0]*15;e.status[1]=2;e.status_time=now[0]
@@ -65,7 +73,7 @@ def test_limits_and_release_repeats_neutral_only(remote):
 
 
 def test_remote_probe_and_mock_wire_path():
-    e=StationEngine(builtin_profile());e.auto_record=False
+    e=StationEngine(legacy_profile());e.auto_record=False
     try:
         e.start('mock');deadline=time.monotonic()+8
         while time.monotonic()<deadline and (not e.protocol_ready or len(e.params)<len(e.profile.data['mock_parameters'])):time.sleep(.02)
@@ -82,6 +90,86 @@ def test_remote_probe_and_mock_wire_path():
         assert not e.remote.armed and e.transport.remote_speed==0 and e.transport.remote_steer==0
         e.close();e.start('mock');assert not e.remote.armed
     finally:e.close()
+
+
+def test_v26_drive_tilt_and_velocity_modes():
+    e = StationEngine(builtin_profile())
+    e.auto_record = False
+    now = [100.]
+    e.remote = RemoteControl(e, lambda: now[0])
+    e.transport = Transport()
+    e.connected = e.protocol_ready = True
+    e.mode = 'wifi'
+    e.status = [0] * 15
+    e.status[1] = 2
+    e.status_time = now[0]
+    e.remote.accept_status(True, ['remote', '1', '1', '0', '0', '0', '0'])
+    try:
+        r = e.remote
+        assert r.is_v26_drive()
+        assert r.arm()
+        # Mode 0: tilt offset (deg)
+        assert r.update_intent(1.5, -2.0, drive_mode=0)
+        r.tick()
+        assert e.transport.writes[-1] == b'drive:0,1.500,-2.000\r\n'
+        # Over tilt limit (> 5 deg) must disarm and schedule neutral zero frames
+        assert not r.update_intent(5.5, 0.0, drive_mode=0)
+        assert not r.armed
+        now[0] += .11
+        r.tick()
+        assert e.transport.writes[-1] == b'drive:0,0.000,0.000\r\n'
+        # Re-arm and switch to Mode 1: target velocity (cnt/s)
+        assert r.arm()
+        now[0] += .11
+        assert r.update_intent(-120.0, 240.0, drive_mode=1)
+        r.tick()
+        assert e.transport.writes[-1] == b'drive:1,-120.000,240.000\r\n'
+        # Over velocity limit (> 600 cnt/s) must disarm and schedule neutral zero frames
+        assert not r.update_intent(0.0, 650.0, drive_mode=1)
+        assert not r.armed
+        now[0] += .11
+        r.tick()
+        assert e.transport.writes[-1] == b'drive:1,0.000,0.000\r\n'
+    finally:
+        e.connected = False
+        e.close()
+
+
+def test_v26_drive_mock_wire_path():
+    e = StationEngine(builtin_profile())
+    e.auto_record = False
+    try:
+        e.start('mock')
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and (not e.protocol_ready or len(e.params) < len(e.profile.data['mock_parameters'])):
+            time.sleep(.02)
+        assert e.protocol_ready and e.remote.is_v26_drive()
+        e.transport.enter_remote_demo()
+        assert e.transport.mode == 'Balance'
+        e.remote.wanted = True
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not e.remote.availability()[0]:
+            time.sleep(.02)
+        assert e.remote.arm()
+        deadline = time.monotonic() + .25
+        while time.monotonic() < deadline:
+            e.remote.update_intent(1.5, -1.2, drive_mode=0)
+            time.sleep(.02)
+        assert e.transport.remote_mode == 0
+        assert e.transport.remote_steer == pytest.approx(1.5)
+        assert e.transport.remote_speed == pytest.approx(-1.2)
+        # Switch to velocity mode
+        deadline = time.monotonic() + .25
+        while time.monotonic() < deadline:
+            e.remote.update_intent(0.0, 180.0, drive_mode=1)
+            time.sleep(.02)
+        assert e.transport.remote_mode == 1
+        assert e.transport.remote_speed == pytest.approx(180.0)
+        # Heartbeat loss auto-zeroes
+        time.sleep(.5)
+        assert not e.remote.armed and e.transport.remote_steer == 0 and e.transport.remote_speed == 0
+    finally:
+        e.close()
 
 
 def test_close_releases_before_transport_shutdown(remote):

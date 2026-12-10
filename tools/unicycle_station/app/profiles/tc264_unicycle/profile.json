@@ -3,13 +3,14 @@
   "kind": "device_profile",
   "id": "tc264_unicycle",
   "name": "TC264D V2.6 后轮独立平衡摩托（福莱轮）",
-  "version": "2.6",
+  "version": "2.7",
   "protocol_plugin": "firewater_v1",
   "supports_configuration": true,
   "features": {
     "route_page": false,
     "task_page": false,
-    "remote_page": false,
+    "remote_page": true,
+    "remote_mode": "v26_drive",
     "legacy_workbenches": false
   },
   "connection_defaults": {

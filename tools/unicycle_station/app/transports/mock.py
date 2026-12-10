@@ -27,6 +27,7 @@ class MockTransport:
         self.revision = 1
         self.command_fault = ""
         self.saved = {}
+        self.remote_mode = 0
         self.remote_steer = self.remote_speed = self.remote_at = 0.
 
     def open(self):
@@ -50,12 +51,14 @@ class MockTransport:
 
     def enter_remote_demo(self):
         with self.lock:
-            self.mode = "Remote"
+            is_v26 = self.profile.data.get("features", {}).get("remote_mode") == "v26_drive"
+            self.mode = "Balance" if is_v26 else "Remote"
             self.manual_stopped = True
+            self.remote_mode = 0
             self.remote_steer = self.remote_speed = self.remote_at = 0.
 
     def telemetry(self):
-        if self.mode == "Remote" and time.monotonic()-self.remote_at > 1:
+        if self.mode in ("Balance", "Remote") and self.remote_at > 0 and time.monotonic()-self.remote_at > 1:
             self.remote_steer = self.remote_speed = 0.
         t = self.index * .02
         if not self.manual_stopped:
@@ -157,6 +160,18 @@ class MockTransport:
                             self.remote_steer, self.remote_speed, self.remote_at = steer, raw/40, time.monotonic()
                     except ValueError:pass
                     continue
+                if line.lower().startswith("drive:"):
+                    try:
+                        parts = line[6:].split(",")
+                        if len(parts) == 3:
+                            dmode = int(parts[0])
+                            rcmd, pcmd = float(parts[1]), float(parts[2])
+                            limit = 600.0 if dmode == 1 else 5.0
+                            if dmode in (0, 1) and self.mode in ("Balance", "Remote") and all(math.isfinite(v) for v in (rcmd, pcmd)) and abs(rcmd)<=limit and abs(pcmd)<=limit:
+                                self.remote_mode = dmode
+                                self.remote_steer, self.remote_speed, self.remote_at = rcmd, pcmd, time.monotonic()
+                    except ValueError:pass
+                    continue
                 if not line:
                     continue
                 fields = line.split(",")
@@ -175,7 +190,9 @@ class MockTransport:
                     self.append(prefix + "ok,hello,1,mock-0.6-path1-sign2,63")
                 elif op == "remote":
                     age=min(65535,int((time.monotonic()-self.remote_at)*1000))
-                    self.append(prefix + f"ok,remote,1,{int(self.mode=='Remote')},{self.remote_steer:.3f},{self.remote_speed:.3f},{age},{int(self.remote_at>0)}")
+                    is_v26 = self.profile.data.get("features", {}).get("remote_mode") == "v26_drive"
+                    active = int(self.mode in ("Balance", "Remote")) if is_v26 else int(self.mode == "Remote")
+                    self.append(prefix + f"ok,remote,1,{active},{self.remote_steer:.3f},{self.remote_speed:.3f},{age},{int(self.remote_at>0)}")
                 elif op == "status":
                     self.append("stat:" + ",".join(map(str, self.status_values(int((time.monotonic()-self.origin)*1000)))))
                     self.append(prefix + "ok,status")

@@ -26,12 +26,24 @@ static moto_axis_pid_t roll_pid, pitch_pid;
 static float yaw_rate_filt;
 static moto_vel_axis_t roll_vel, pitch_vel;
 static volatile float roll_vel_offset, pitch_vel_offset;
+static volatile unsigned char drive_mode;
+static volatile float drive_roll_req, drive_pitch_req;
+static float drive_roll_tilt_slew, drive_pitch_tilt_slew;
+static float drive_roll_vel_slew, drive_pitch_vel_slew;
 
 static float clamp_symmetric(float value, float limit)
 {
     if (value > limit) return limit;
     if (value < -limit) return -limit;
     return value;
+}
+
+static float slew_toward(float current, float target, float max_step)
+{
+    const float diff = target - current;
+    if (diff > max_step) return current + max_step;
+    if (diff < -max_step) return current - max_step;
+    return target;
 }
 
 static float median3(float a, float b, float c)
@@ -76,6 +88,38 @@ void moto_pid_reset(void)
     reset_vel_axis(&roll_vel);
     reset_vel_axis(&pitch_vel);
     roll_vel_offset = pitch_vel_offset = 0.0f;
+    drive_mode = MOTO_DRIVE_TILT;
+    drive_roll_req = drive_pitch_req = 0.0f;
+    drive_roll_tilt_slew = drive_pitch_tilt_slew = 0.0f;
+    drive_roll_vel_slew = drive_pitch_vel_slew = 0.0f;
+}
+
+void moto_pid_set_drive(unsigned char mode, float roll_cmd, float pitch_cmd)
+{
+    if (!isfinite(roll_cmd)) roll_cmd = 0.0f;
+    if (!isfinite(pitch_cmd)) pitch_cmd = 0.0f;
+    if (mode == MOTO_DRIVE_VEL)
+    {
+        drive_mode = MOTO_DRIVE_VEL;
+        drive_roll_req = clamp_symmetric(roll_cmd, MOTO_REMOTE_VEL_MAX_CPS);
+        drive_pitch_req = clamp_symmetric(pitch_cmd, MOTO_REMOTE_VEL_MAX_CPS);
+    }
+    else
+    {
+        drive_mode = MOTO_DRIVE_TILT;
+        drive_roll_req = clamp_symmetric(roll_cmd, MOTO_REMOTE_TILT_MAX_DEG);
+        drive_pitch_req = clamp_symmetric(pitch_cmd, MOTO_REMOTE_TILT_MAX_DEG);
+    }
+}
+
+float moto_pid_roll_cmd_deg(void)
+{
+    return drive_roll_tilt_slew;
+}
+
+float moto_pid_pitch_cmd_deg(void)
+{
+    return drive_pitch_tilt_slew;
 }
 
 void moto_pid_velocity_25ms(float roll_vel_cps, float pitch_vel_cps,
@@ -83,40 +127,74 @@ void moto_pid_velocity_25ms(float roll_vel_cps, float pitch_vel_cps,
 {
     const float r_filt = filter_vel_25ms(&roll_vel, roll_vel_cps);
     const float p_filt = filter_vel_25ms(&pitch_vel, pitch_vel_cps);
+    const unsigned char mode = drive_mode;
+    const float r_req = drive_roll_req;
+    const float p_req = drive_pitch_req;
+    const float vel_step = MOTO_REMOTE_VEL_SLEW_CPS2 * 0.025f;
 
     if (roll_bal_active)
     {
-        if (moto_parameter[MP_R_VEL_KI] != 0.0f)
-            roll_vel.integral = clamp_symmetric(roll_vel.integral + r_filt * 0.025f, MOTO_VEL_I_LIMIT);
+        const unsigned char roll_tilt_holding = (unsigned char)(
+            mode == MOTO_DRIVE_TILT && (fabsf(r_req) > 0.01f || fabsf(drive_roll_tilt_slew) > 0.05f));
+        if (roll_tilt_holding)
+        {
+            /* Yield velocity outer loop while direct Roll tilt is commanded so it does not fight the lean;
+             * keep integral frozen so release immediately resumes smooth braking. */
+            drive_roll_vel_slew = slew_toward(drive_roll_vel_slew, 0.0f, vel_step);
+            roll_vel_offset = 0.0f;
+        }
         else
-            roll_vel.integral = 0.0f;
-        /* Positive v_roll (L>0, R<0) means drifting left; positive gain leans target Roll negative (right) to brake. */
-        roll_vel_offset = clamp_symmetric(
-            -(moto_parameter[MP_R_VEL_KP] * r_filt +
-              moto_parameter[MP_R_VEL_KI] * roll_vel.integral),
-            MOTO_VEL_LEAN_LIMIT);
+        {
+            const float target_vel = (mode == MOTO_DRIVE_VEL) ? r_req : 0.0f;
+            drive_roll_vel_slew = slew_toward(drive_roll_vel_slew, target_vel, vel_step);
+            const float r_err = r_filt - drive_roll_vel_slew;
+            if (moto_parameter[MP_R_VEL_KI] != 0.0f)
+                roll_vel.integral = clamp_symmetric(roll_vel.integral + r_err * 0.025f, MOTO_VEL_I_LIMIT);
+            else
+                roll_vel.integral = 0.0f;
+            /* Positive v_roll (L>0, R<0) means drifting left; positive gain leans target Roll negative (right) to brake. */
+            roll_vel_offset = clamp_symmetric(
+                -(moto_parameter[MP_R_VEL_KP] * r_err +
+                  moto_parameter[MP_R_VEL_KI] * roll_vel.integral),
+                MOTO_VEL_LEAN_LIMIT);
+        }
     }
     else
     {
+        drive_roll_vel_slew = 0.0f;
         roll_vel.integral = 0.0f;
         roll_vel_offset = 0.0f;
     }
 
     if (pitch_bal_active)
     {
-        if (moto_parameter[MP_P_VEL_KI] != 0.0f)
-            pitch_vel.integral = clamp_symmetric(pitch_vel.integral + p_filt * 0.025f, MOTO_VEL_I_LIMIT);
+        const unsigned char pitch_tilt_holding = (unsigned char)(
+            mode == MOTO_DRIVE_TILT && (fabsf(p_req) > 0.01f || fabsf(drive_pitch_tilt_slew) > 0.05f));
+        if (pitch_tilt_holding)
+        {
+            drive_pitch_vel_slew = slew_toward(drive_pitch_vel_slew, 0.0f, vel_step);
+            pitch_vel_offset = 0.0f;
+        }
         else
-            pitch_vel.integral = 0.0f;
-        /* Match MP_P_DIR polarity automatically so positive P Vel KP/KI always opposes drift. */
-        const float pitch_dir_sign = (moto_parameter[MP_P_DIR] != 0.0f) ? -1.0f : 1.0f;
-        pitch_vel_offset = clamp_symmetric(
-            pitch_dir_sign * (moto_parameter[MP_P_VEL_KP] * p_filt +
-                              moto_parameter[MP_P_VEL_KI] * pitch_vel.integral),
-            MOTO_VEL_LEAN_LIMIT);
+        {
+            const float target_vel = (mode == MOTO_DRIVE_VEL) ? p_req : 0.0f;
+            drive_pitch_vel_slew = slew_toward(drive_pitch_vel_slew, target_vel, vel_step);
+            const float p_err = p_filt - drive_pitch_vel_slew;
+            if (moto_parameter[MP_P_VEL_KI] != 0.0f)
+                pitch_vel.integral = clamp_symmetric(pitch_vel.integral + p_err * 0.025f, MOTO_VEL_I_LIMIT);
+            else
+                pitch_vel.integral = 0.0f;
+            /* Match MP_P_DIR polarity automatically so positive P Vel KP/KI always opposes drift. */
+            const float pitch_dir_sign = (moto_parameter[MP_P_DIR] != 0.0f) ? -1.0f : 1.0f;
+            pitch_vel_offset = clamp_symmetric(
+                pitch_dir_sign * (moto_parameter[MP_P_VEL_KP] * p_err +
+                                  moto_parameter[MP_P_VEL_KI] * pitch_vel.integral),
+                MOTO_VEL_LEAN_LIMIT);
+        }
     }
     else
     {
+        drive_pitch_vel_slew = 0.0f;
         pitch_vel.integral = 0.0f;
         pitch_vel_offset = 0.0f;
     }
@@ -151,8 +229,11 @@ float moto_pid_balance_2ms(float angle_deg, float rate_dps, float yaw_err_deg, f
                                    (yaw_mode >= 2u ? moto_parameter[MP_YAW_ANG_K] * yaw_err_deg : 0.0f);
             yaw_offset = clamp_symmetric(-yaw_term, MOTO_YAW_LEAN_LIMIT);
         }
+        const float roll_tilt_target = (drive_mode == MOTO_DRIVE_TILT) ? drive_roll_req : 0.0f;
+        drive_roll_tilt_slew = slew_toward(drive_roll_tilt_slew, roll_tilt_target,
+                                           MOTO_REMOTE_TILT_SLEW_DPS * 0.004f);
         const float target_angle = moto_angle_delta_deg(
-            moto_parameter[MP_ROLL_ZERO] + roll_vel_offset + yaw_offset, 0.0f);
+            moto_parameter[MP_ROLL_ZERO] + roll_vel_offset + drive_roll_tilt_slew + yaw_offset, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, angle_deg);
         const float inner = clamp_symmetric(error, moto_parameter[MP_ANGLE_BREAK]);
         roll_pid.angle_integral = clamp_symmetric(roll_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
@@ -172,8 +253,11 @@ float moto_pid_pitch_2ms(float pitch_deg, float pitch_rate_dps)
 {
     if (pitch_pid.angle_divider == 0u)
     {
+        const float pitch_tilt_target = (drive_mode == MOTO_DRIVE_TILT) ? drive_pitch_req : 0.0f;
+        drive_pitch_tilt_slew = slew_toward(drive_pitch_tilt_slew, pitch_tilt_target,
+                                            MOTO_REMOTE_TILT_SLEW_DPS * 0.004f);
         const float target_angle = moto_angle_delta_deg(
-            moto_parameter[MP_PITCH_ZERO] + pitch_vel_offset, 0.0f);
+            moto_parameter[MP_PITCH_ZERO] + pitch_vel_offset + drive_pitch_tilt_slew, 0.0f);
         const float error = moto_angle_delta_deg(target_angle, pitch_deg);
         pitch_pid.angle_integral = clamp_symmetric(pitch_pid.angle_integral + error, MOTO_ANGLE_I_LIMIT);
         pitch_pid.target_rate = moto_parameter[MP_P_ANGLE_KP] * error +

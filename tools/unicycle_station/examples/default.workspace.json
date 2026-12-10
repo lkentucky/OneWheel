@@ -6,13 +6,14 @@
     "kind": "device_profile",
     "id": "tc264_unicycle",
     "name": "TC264D V2.6 后轮独立平衡摩托（福莱轮）",
-    "version": "2.6",
+    "version": "2.7",
     "protocol_plugin": "firewater_v1",
     "supports_configuration": true,
     "features": {
       "route_page": false,
       "task_page": false,
-      "remote_page": false,
+      "remote_page": true,
+      "remote_mode": "v26_drive",
       "legacy_workbenches": false
     },
     "connection_defaults": {
@@ -1199,6 +1200,32 @@
       ]
     }
   },
+  "connection": {
+    "port": "",
+    "device_vid": null,
+    "device_pid": null,
+    "device_serial": "",
+    "device_location": "",
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "flow_control": "none",
+    "dtr": false,
+    "rts": false,
+    "encoding": "ascii",
+    "ending": "\r\n",
+    "timeout": 0.02,
+    "write_timeout": 0.05,
+    "auto_reconnect": false,
+    "reconnect_interval": 2,
+    "connect_last": false,
+    "transport": "serial",
+    "wifi_host": "192.168.1.100",
+    "wifi_port": 6666,
+    "wifi_bind": "0.0.0.0",
+    "wifi_local_port": 1349
+  },
   "plots": [
     {
       "title": "Roll 平衡环",
@@ -1208,7 +1235,20 @@
         "roll_error"
       ],
       "seconds": 10,
-      "styles": {}
+      "styles": {},
+      "ranges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "follow": true,
+      "auto_y": true,
+      "dock_name": "plot_94a08f6627d04ab883387eadcb6bf52f"
     },
     {
       "title": "Pitch 平衡环",
@@ -1218,42 +1258,286 @@
         "pitch_error"
       ],
       "seconds": 10,
-      "styles": {}
+      "styles": {},
+      "ranges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "follow": true,
+      "auto_y": true,
+      "dock_name": "plot_ceeb392b96de478f90325ae614b70857"
     }
   ],
-  "connection": {
-    "baudrate": 115200,
-    "bytesize": 8,
-    "parity": "N",
-    "stopbits": 1,
-    "encoding": "ascii",
-    "ending": "\r\n"
+  "plot_layout": {
+    "docks": "AAAA/wAAAAD9AAAAAQAAAAMAAAAAAAAAAPwBAAAAAfwAAAAA/////wAAA14A/////AIAAAAC+wAAAEoAcABsAG8AdABfADkANABhADAAOABmADYANgAyADcAZAAwADQAYQBiADgAOAAzADMAOAA3AGUAYQBkAGMAYgA2AGIAZgA1ADIAZgEAAAAA/////wAAAQ0A////+wAAAEoAcABsAG8AdABfAGMAZQBlAGIAMwA5ADIAYgA5ADYAZABlADQANwA4AGYAOQAwADMAMgA1AGEAZQA2ADEANABiADcAMAA4ADUANwEAAAAA/////wAAAQ0A////AAAAAAAAAAAAAAAEAAAABAAAAAgAAAAI/AAAAAA=",
+    "linked": true,
+    "channel_order": []
   },
-  "favorites": [],
+  "plugins": {},
   "orientation": {
-    "channels": [
-      "att_roll",
-      "pitch",
-      "yaw"
-    ],
-    "axes": [
+    "mapping": {
+      "channels": [
+        "att_roll",
+        "pitch",
+        "yaw"
+      ],
+      "axes": [
+        0,
+        1,
+        2
+      ],
+      "signs": [
+        -1,
+        -1,
+        1
+      ],
+      "units": "deg",
+      "order": "ZYX",
+      "front": "+X",
+      "verified": false,
+      "dimensions": [
+        3,
+        1.3,
+        0.65
+      ]
+    },
+    "distance": 9,
+    "elevation": 25,
+    "azimuth": 35,
+    "smooth": true,
+    "follow": false
+  },
+  "ui_scale": 1.0,
+  "animations": true,
+  "parameter_layout": {
+    "groups": [],
+    "parameters": {},
+    "collapsed": [],
+    "names": {
+      "parameter": {},
+      "group": {}
+    }
+  },
+  "parameter_view": {
+    "columns": [
       0,
       1,
-      2
-    ],
-    "signs": [
-      -1,
-      -1,
-      1
-    ],
-    "units": "deg",
-    "order": "ZYX",
-    "front": "+X",
-    "verified": false,
-    "dimensions": [
+      2,
       3,
-      1.3,
-      0.65
+      4,
+      5,
+      6,
+      7
+    ],
+    "widths": [
+      48,
+      220,
+      105,
+      135,
+      150,
+      100,
+      150,
+      200
     ]
-  }
+  },
+  "overview_order": [
+    "att_roll",
+    "pitch",
+    "yaw",
+    "roll_zero",
+    "pitch_zero",
+    "roll_error",
+    "pitch_error",
+    "roll_rate",
+    "pitch_rate",
+    "roll_target_rate",
+    "pwm_left",
+    "pwm_right",
+    "pwm_roll_diff",
+    "pwm_pitch_common",
+    "enc_left",
+    "enc_right",
+    "enc_diff",
+    "enc_avg",
+    "start_mode",
+    "test_mode",
+    "motor_test_mode",
+    "imu_state",
+    "att_state",
+    "mcu_tx_drop",
+    "param_revision"
+  ],
+  "overview_items": [
+    "att_roll",
+    "pitch",
+    "yaw",
+    "roll_zero",
+    "pitch_zero",
+    "roll_error",
+    "pitch_error",
+    "roll_rate",
+    "pitch_rate",
+    "roll_target_rate",
+    "pwm_left",
+    "pwm_right",
+    "pwm_roll_diff",
+    "pwm_pitch_common",
+    "enc_left",
+    "enc_right",
+    "enc_diff",
+    "enc_avg",
+    "start_mode",
+    "test_mode",
+    "motor_test_mode",
+    "imu_state",
+    "att_state",
+    "mcu_tx_drop",
+    "param_revision"
+  ],
+  "workbenches": [
+    {
+      "ring": 0,
+      "tab": 0,
+      "parameter_view": {
+        "columns": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "widths": [
+          48,
+          220,
+          105,
+          135,
+          150,
+          100,
+          150,
+          200
+        ]
+      }
+    },
+    {
+      "ring": 0,
+      "tab": 0,
+      "parameter_view": {
+        "columns": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "widths": [
+          48,
+          220,
+          105,
+          135,
+          150,
+          100,
+          150,
+          200
+        ]
+      }
+    },
+    {
+      "ring": 0,
+      "tab": 0,
+      "parameter_view": {
+        "columns": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "widths": [
+          48,
+          220,
+          105,
+          135,
+          150,
+          100,
+          150,
+          200
+        ]
+      }
+    },
+    {
+      "ring": 0,
+      "tab": 0,
+      "parameter_view": {
+        "columns": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "widths": [
+          48,
+          220,
+          105,
+          135,
+          150,
+          100,
+          150,
+          200
+        ]
+      }
+    },
+    {
+      "ring": 0,
+      "tab": 0,
+      "parameter_view": {
+        "columns": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "widths": [
+          48,
+          220,
+          105,
+          135,
+          150,
+          100,
+          150,
+          200
+        ]
+      }
+    }
+  ],
+  "fault_capture": true,
+  "task_view": {},
+  "favorites": [],
+  "log_directory": "C:\\Users\\csz18\\Documents\\EmbeddedStation\\sessions",
+  "page": 0,
+  "layout": "AAAA/wAAAAD9AAAAAQAAAAAAAAAAAAAAAPwCAAAAAfsAAAAUAG4AYQB2AGkAZwBhAHQAaQBvAG4BAAAAAP////8AAABUAP///wAAAAAAAAAAAAAABAAAAAQAAAAIAAAACPwAAAACAAAAAgAAAAEAAAAkAGMAbwBuAG4AZQBjAHQAaQBvAG4AXwB0AG8AbwBsAGIAYQByAQAAAAD/////AAAAAAAAAAAAAAACAAAAAQAAAA4AbQBlAHQAcgBpAGMAcwEAAAAA/////wAAAAAAAAAA",
+  "dark": true,
+  "auto_record": false
 }

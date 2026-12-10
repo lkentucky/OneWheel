@@ -20,7 +20,16 @@ void moto_control_tick_2ms(void);
 void moto_keys_tick_5ms(void);
 void moto_encoder_tick_25ms(void);
 
+typedef struct {
+    uint8 active, mode, seen;
+    float roll_cmd, pitch_cmd;
+    uint32 age_ms;
+} moto_remote_status_t;
+
 void moto_status_snapshot(moto_status_t *out);
+void moto_remote_status_snapshot(uint32 now_ms, moto_remote_status_t *out);
+uint8 moto_remote_drive_set(uint8 mode, float roll_cmd, float pitch_cmd, uint32 now_ms);
+void moto_remote_drive_clear(void);
 uint8 moto_stopped(void);
 uint8 moto_start_request(void);
 uint8 moto_roll_rate_test_request(void);

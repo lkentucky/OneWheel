@@ -139,6 +139,7 @@ void moto_wifi_disconnect(void)
     schema_index = rx_used = dropping = 0;
     run_active = 0;
     save_group[0] = 0;
+    moto_remote_drive_clear();
     station_wifi_disable();
 }
 
@@ -216,6 +217,37 @@ static void imu_fault_raw(unsigned seq)
         reply(seq, "ok", "imu_fault_raw,NONE");
 }
 
+static void remote_status(unsigned seq, uint32 now)
+{
+    moto_remote_status_t r;
+    moto_remote_status_snapshot(now, &r);
+    (void)push_line(0, "rsp:%u,ok,remote,1,%u,%.3f,%.3f,%lu,%u\n",
+        seq, (unsigned)r.active, (double)r.roll_cmd, (double)r.pitch_cmd,
+        (unsigned long)r.age_ms, (unsigned)r.seen);
+}
+
+static void handle_drive_line(char *payload, uint32 now)
+{
+    char *f[3], *end;
+    unsigned count = 1u;
+    f[0] = payload;
+    for (char *q = payload; *q; ++q)
+    {
+        if (*q != ',') continue;
+        if (count == 3u) { cfg_rx_error++; return; }
+        *q = 0;
+        f[count++] = q + 1;
+    }
+    if (count != 3u) { cfg_rx_error++; return; }
+    const long mode = strtol(f[0], &end, 10);
+    if (end == f[0] || *end || (mode != 0L && mode != 1L)) { cfg_rx_error++; return; }
+    const double roll_cmd = strtod(f[1], &end);
+    if (end == f[1] || *end || !isfinite(roll_cmd)) { cfg_rx_error++; return; }
+    const double pitch_cmd = strtod(f[2], &end);
+    if (end == f[2] || *end || !isfinite(pitch_cmd)) { cfg_rx_error++; return; }
+    (void)moto_remote_drive_set((uint8)mode, (float)roll_cmd, (float)pitch_cmd, now);
+}
+
 static void execute(char *line, uint32 now)
 {
     char *field[4], *end;
@@ -268,6 +300,7 @@ static void execute(char *line, uint32 now)
     else if (count == 2u && !strcmp(field[0], "gate_status")) gate_status(seq);
     else if (count == 2u && !strcmp(field[0], "imu_status")) imu_status(seq);
     else if (count == 2u && !strcmp(field[0], "imu_fault_raw")) imu_fault_raw(seq);
+    else if (count == 2u && !strcmp(field[0], "remote")) remote_status(seq, now);
     else if ((count == 3u && !strcmp(field[0], "get")) ||
              (count == 4u && !strcmp(field[0], "set")))
     {
@@ -342,7 +375,12 @@ static void receive(const uint8 *bytes, uint16 size, uint32 now)
                 {
                     schema_seq = 0;
                     save_seq = 0;
+                    moto_remote_drive_clear();
                     moto_stop_request();
+                }
+                else if (!strncmp(request, "drive:", 6))
+                {
+                    handle_drive_line(request + 6, now);
                 }
                 else execute(request, now);
             }

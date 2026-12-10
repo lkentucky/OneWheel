@@ -10,7 +10,15 @@ static inline float moto_angle_delta_deg(float angle,float reference)
     return delta;
 }
 
+enum {
+    MOTO_DRIVE_TILT = 0u, /* Direct slew-limited tilt offset (deg); yields velocity loop while held */
+    MOTO_DRIVE_VEL  = 1u  /* Target wheel velocity (cnt/s) tracked by the 25 ms velocity outer loop */
+};
+
 void moto_pid_reset(void);
+void moto_pid_set_drive(unsigned char mode, float roll_cmd, float pitch_cmd);
+float moto_pid_roll_cmd_deg(void);
+float moto_pid_pitch_cmd_deg(void);
 /* Call every 25 ms with orthogonal encoder speeds (counts/s):
  * roll_vel_cps = 0.5*(speed_L - speed_R), pitch_vel_cps = 0.5*(speed_L + speed_R). */
 void moto_pid_velocity_25ms(float roll_vel_cps, float pitch_vel_cps,

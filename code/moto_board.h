@@ -68,6 +68,12 @@
 #define MOTO_VEL_MAX_STEP_CPS 320.0f   /* Max plausible velocity change per 25 ms (8 cnt/25ms) */
 #define MOTO_VEL_MAX_CPS      1600.0f  /* Absolute velocity sanity cap (40 cnt/25ms) */
 
+#define MOTO_REMOTE_TIMEOUT_MS    350u   /* Auto-zero remote command if WiFi heartbeat stops */
+#define MOTO_REMOTE_TILT_MAX_DEG  5.0f   /* Max commanded tilt offset per axis (deg) */
+#define MOTO_REMOTE_TILT_SLEW_DPS 20.0f  /* Tilt ramp rate limit (deg/s) */
+#define MOTO_REMOTE_VEL_MAX_CPS   600.0f /* Max commanded target wheel velocity per axis (cnt/s) */
+#define MOTO_REMOTE_VEL_SLEW_CPS2 800.0f /* Target velocity ramp rate limit (cnt/s^2) */
+
 #define MOTO_START_TILT_DEG  12.0f
 #define MOTO_STOP_TILT_DEG   35.0f
 #endif
